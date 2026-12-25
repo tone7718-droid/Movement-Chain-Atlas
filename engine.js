@@ -16,7 +16,7 @@ const NEUTRAL={elev:0,plane:0,rot:0,elbow:0,tilt:0,up:0,prot:0,lift:0,follow:1,f
 /* 팔을 올릴 때 어깨뼈가 함께 움직이는 양(옆으로 올릴 때는 위팔 가쪽돌림도 최대 45° 함께): fix=1이면 어깨뼈를 멈추고 위팔만 움직인다. 올림각 30°부터 전체의 1/3을 위쪽돌림으로, 끝에서 뒤쪽기울임 20°. 교과서 비율(2:1)을 단순화한 값. */
 function scapOf(p){const on=p.follow&&!p.fix;let e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,t=-20*Math.max(0,(e-30)/140);if(on&&p.elev<0)t+=-p.elev*.15;return{up:p.up+u,tilt:p.tilt*-1+t,prot:p.prot,lift:p.lift}}
 class Model{
- constructor(m){this.m=m;const J=this.J=m.J;this.upAxis=unit(sub(J.gh,J.elb));this.shaft=[add(J.gh,mul(this.upAxis,-.035)),add(J.elb,mul(this.upAxis,.03))];
+ constructor(m){this.m=m;const J=this.J=m.J;this.upAxis=unit(sub(J.gh,J.elb));this.shaft=m.shaft||[add(J.gh,mul(this.upAxis,-.035)),add(J.elb,mul(this.upAxis,.03))];
   const T0=this.pose(NEUTRAL);
   m.mus.forEach(mu=>mu.st.forEach(s=>{s.rest=null;s.scale=null;s.scale=this.clear(s,mu.obs,T0);const r=this.solve(s,mu.obs,T0);s.rest=r.p;s.L0=r.L}))}
  grid(pr,el,up){const g=this.m.scap,loc=(A,x)=>{x=Math.max(A[0],Math.min(A[A.length-1],x));let i=0;while(i<A.length-2&&x>A[i+1])i++;return[i,(x-A[i])/(A[i+1]-A[i])]};
@@ -32,33 +32,56 @@ class Model{
   const pl=p.plane*D2,axis=[-Math.cos(pl),Math.sin(pl),0];
   const H0=qax(axis,p.elev),er=p.rot+(p.follow?45*Math.max(0,Math.min(1,(p.elev-60)/90))*Math.max(0,Math.min(1,p.plane/90)):0),Hq=qm(H0,qax(this.upAxis,-er)),H=fr(Hq,J.gh,at(S,J.gh));
   const Uq=qm(Hq,qax(X,-p.elbow)),U=fr(Uq,J.elb,at(H,J.elb));
-  return{T:ID,C,S,H,U,s,H0}}
+  return{T:ID,C,S,H,U,s,H0,p}}
  obst(k,F,n){const J=this.J;
   if(k==='T')return{c:this.m.tho.c,r:this.m.tho.r};
-  if(k==='S')return{c:F.H.o,r:[1,1,1].map(()=>this.m.Rh+.002)};
-  if(k==='J'){return{a:at(F.H,this.shaft[0]),b:at(F.H,this.shaft[1]),R:.0115}}
-  return{a:at(F.H,add(J.elb,[-.02,-.002,0])),b:at(F.H,add(J.elb,[.02,-.002,0])),R:(n&&n[3])||.0135}}
- // 쉬는 자세에서 가닥이 장애물 안에 걸리지 않도록 가닥마다 장애물 크기를 맞춘다
- clear(s,obs,F){const o={},n=s.p.length;for(const k in obs){const b=this.obst(k,F,obs[k]),d=s.p.map(p=>b.r?len([0,1,2].map(j=>(p[j]-b.c[j])/b.r[j])):capd(p,b).d/b.R);
-  // 가슴우리는 마디마다(척추 옆 오목한 곳은 타원체보다 안쪽), 나머지는 가닥에 하나
-  if(k==='T')o[k]=d.map((x,i)=>{const q=Math.min(...d.slice(Math.max(0,i-1),i+2));return Math.max(.35,Math.min(1.1,q))});else o[k]=Math.max(.35,Math.min(1,...d.slice(3,n-3)))}return o}
- solve(s,obs,F,sweeps=90){const n=s.p.length,A=F[s.a],B=F[s.b],r=[];
-  for(let i=0;i<n;i++){const u=i/(n-1),p=(s.rest||s.p)[i],a=at(A,p),b=at(B,p);r.push([a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u])}
-  if(s.via)r[s.via]=at(F.H,s.p[s.via]);
-  const O=Object.keys(obs).map(k=>[this.obst(k,F,obs[k]),s.scale[k],obs[k]===1?null:qv(k==='S'?F.S.q:k==='J'&&s.b==='H'?F.H0:F.H.q,unit(obs[k].slice(0,3))),k]);
-  for(let it=0;it<sweeps;it++){const w=it<sweeps-25?1.6:1;
-   for(let i=1;i<n-1;i++){if(i===s.via)continue;const p=r[i],a=r[i-1],b=r[i+1];for(let j=0;j<3;j++)p[j]+=w*((a[j]+b[j])/2-p[j]);
-    if(i>1&&i<n-2)for(const[o,k,N,key]of O){
-     if(key==='S'&&s.via&&i>s.via)continue;
-     if(!N){const x=(p[0]-o.c[0])/o.r[0],y=(p[1]-o.c[1])/o.r[1],z=(p[2]-o.c[2])/o.r[2],K=k[i],d=Math.hypot(x,y,z)/K;
-      if(d<1){const g=unit([x/o.r[0],y/o.r[1],z/o.r[2]]),t=(1-d)*K*Math.min(...o.r);for(let j=0;j<3;j++)p[j]+=g[j]*t}}
-     else{ // 공(위팔뼈머리)이나 기둥(뼈몸통): 정해 둔 쪽(N)으로만 돌아가게 한다
-      const R=(o.R||o.r[0])*k,v=o.r?sub(p,o.c):capd(p,o).v,h=dot(v,N),l=sub(v,mul(N,h)),ll=len(l);
-      if(h<0?(ll<R&&h>-1.3*R):Math.hypot(ll,h)<R){const q=h<0?0:h,m=Math.hypot(ll,q)||1e-6;
-       const t=h<0?add(l,mul(N,Math.sqrt(R*R-ll*ll))):mul(v,R/m);for(let j=0;j<3;j++)p[j]+=t[j]-v[j]}}}}}
-  let L=0;for(let i=1;i<n;i++)L+=len(sub(r[i],r[i-1]));return{p:r,L}}
+  if(k==='S')return{c:F.H.o,R:this.m.Rh+.002};
+  if(k==='J'){const a=at(F.H,this.shaft[0]);return{c:a,u:unit(sub(at(F.H,this.shaft[1]),a)),R:.012}}
+  return{c:at(F.H,J.elb),u:qv(F.H.q,X),R:(n&&n[3])||.0135}}
+ // 쉬는 자세에서 가슴우리 가까이 지나는 가닥이 타원체 안에 걸리지 않도록 마디마다 크기를 맞춘다(척추 옆 오목한 곳은 타원체보다 안쪽)
+ clear(s,obs,F){const o={},n=s.p.length;if(obs.T){const b=this.obst('T',F),d=s.p.map(p=>len([0,1,2].map(j=>(p[j]-b.c[j])/b.r[j])));o.T=d.map((x,i)=>{const q=Math.min(...d.slice(Math.max(0,i-1),i+2));return Math.max(.35,Math.min(1.1,q))})}
+  return o}
+ // 가슴우리를 넘는 가닥: 마디를 당겨 가장 짧은 길을 찾는다
+ tho(P,Q,rest,A,B,K,sweeps=90){const n=rest.length,r=[],o=this.m.tho,rm=Math.min(...o.r);
+  for(let i=0;i<n;i++){const u=i/(n-1),a=at(A,rest[i]),b=at(B,rest[i]);r.push([a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u])}
+  r[0]=P;r[n-1]=Q;let last=0;
+  for(let it=0;it<sweeps;it++){const w=it<sweeps-25?1.6:1;last=0;
+   for(let i=1;i<n-1;i++){const p=r[i],a=r[i-1],b=r[i+1];for(let j=0;j<3;j++)p[j]+=w*((a[j]+b[j])/2-p[j]);
+    if(i>1&&i<n-2){const x=(p[0]-o.c[0])/o.r[0],y=(p[1]-o.c[1])/o.r[1],z=(p[2]-o.c[2])/o.r[2],k=K[i],d=Math.hypot(x,y,z)/k;
+     if(d<1){last=i;const g=unit([x/o.r[0],y/o.r[1],z/o.r[2]]),t=(1-d)*k*rm;for(let j=0;j<3;j++)p[j]+=g[j]*t}}}}
+  return{r,last}}
+ /* 위팔뼈머리(공)와 뼈몸통·팔꿈치(원기둥)는 접선과 호로 바로 계산한다. 마디 사이로 뼈가 빠져나가 값이 튀는 일이 없다.
+    도는 쪽(N)은 해부학에 맞춰 근육마다 정해 둔다. 원기둥은 쉬는 자세의 도는 각을 기억해 두고 이어서 센다. */
+ solve(s,obs,F){const A=F[s.a],B=F[s.b],n=s.p.length,P=at(A,s.p[0]),Q=at(B,s.p[n-1]),ks=Object.keys(obs).filter(k=>k!=='T');
+  if(!s.ref)s.ref={};
+  const flex=F.p.elbow*D2,wr=(k,p,q)=>{const o=this.obst(k,F,obs[k]),N=qv(k==='S'?F.S.q:k==='J'?F.H0:F.H.q,unit(obs[k].slice(0,3)));
+   if(k==='S')return sph(p,q,o,N);
+   const g=cyl(p,q,o,N,s.ref[k]===undefined?undefined:s.ref[k]+(k==='E'?-flex:0));if(s.ref[k]===undefined)s.ref[k]=g.d;return g};
+  let head=[P],start=P;
+  if(obs.T){const X0=s.X||Q;let X=Q,t;for(let c=0;c<(ks.length?2:1);c++){t=this.tho(P,X,s.rest||s.p,A,B,s.scale.T);const a=t.last?t.r[t.last]:P;if(ks.length){const g=wr(ks[0],a,Q);X=g.x.length?g.x[0]:Q}}
+   if(!ks.length)return fin(t.r,n);head=t.r.slice(0,t.last+1);start=head[head.length-1]}
+  if(s.via&&ks[0]==='S'){const v=at(F.H,s.p[s.via]),g=wr('S',P,v);head=[P,...g.x,v];start=v;ks.shift()}
+  // 남은 뼈를 차례로 감는다. 둘이면 서로의 접점을 끝점으로 번갈아 맞춘다
+  const W=ks.map(()=>null);for(let c=0;c<(ks.length>1?6:1);c++)for(let i=ks.length-1;i>=0;i--){let p=start,q=Q;for(let j=0;j<i;j++)if(W[j]&&W[j].length)p=W[j][W[j].length-1];for(let j=ks.length-1;j>i;j--)if(W[j]&&W[j].length)q=W[j][0];W[i]=wr(ks[i],p,q).x}
+  return fin([...head,...W.flat().filter(Boolean),Q],n)}
  lengths(p,only){const F=this.pose(p);return this.m.mus.map(mu=>{if(only&&!only.includes(mu.id))return null;const st=mu.st.map(s=>{const r=this.solve(s,mu.obs,F);r.d=(r.L/s.L0-1)*100;return r}),d=st.map(r=>r.d);return{id:mu.id,st,mean:d.reduce((a,b)=>a+b,0)/d.length,min:Math.min(...d),max:Math.max(...d)}})}
 }
-function capd(p,o){const ab=sub(o.b,o.a),t=Math.max(0,Math.min(1,dot(sub(p,o.a),ab)/dot(ab,ab))),v=sub(p,add(o.a,mul(ab,t)));return{d:len(v),v,t}}
+// 이은 점들의 길이와, 그림에 쓸 n개의 고른 점
+function fin(P,n){const c=[0];for(let i=1;i<P.length;i++)c.push(c[i-1]+len(sub(P[i],P[i-1])));const L=c[c.length-1],p=[];let k=0;for(let i=0;i<n;i++){const t=L*i/(n-1);while(k<P.length-2&&c[k+1]<t)k++;const u=c[k+1]>c[k]?(t-c[k])/(c[k+1]-c[k]):0;p.push([0,1,2].map(j=>P[k][j]+(P[k+1][j]-P[k][j])*Math.min(1,u)))}return{p,L}}
+const ARC=24,wrap=a=>a-2*Math.PI*Math.round(a/2/Math.PI);
+function rot(v,k,a){const c=Math.cos(a),s=Math.sin(a),x=cross(k,v),d=dot(k,v)*(1-c);return[0,1,2].map(i=>v[i]*c+x[i]*s+k[i]*d)}
+/* 공을 감는 길. 정해 둔 쪽(N)으로 지나면 공 중심과 두 끝이 만드는 면 위의 접선-호-접선이다.
+   반대쪽으로 넘어가려 하면 뼈가 그쪽으로 이어져 있다고 보고(N을 축으로 한 원기둥) 옆으로만 비켜 가게 한다. 둘 사이는 부드럽게 섞는다. */
+function sph(P,Q,o,N){const a=sub(P,o.c),b=sub(Q,o.c),la=len(a),lb=len(b),R=Math.min(o.R,la*.999,lb*.999),ab=sub(b,a),t=Math.max(0,Math.min(1,-dot(a,ab)/dot(ab,ab))),m=add(a,mul(ab,t)),h=dot(m,N)/R;
+ const ball=()=>{if(len(m)>=R)return[];const k=unit(cross(a,b)),pa=Math.acos(R/la),w=Math.acos(Math.max(-1,Math.min(1,dot(a,b)/la/lb)))-pa-Math.acos(R/lb);if(w<=0)return[];const u=mul(a,R/la),x=[];for(let i=0;i<=ARC;i++)x.push(add(o.c,rot(u,k,pa+w*i/ARC)));return x};
+ if(h>=.35)return{x:ball()};
+ const side=cyl(P,Q,{c:o.c,u:N,R},[N[1]||1,-N[0],N[2]*.5],0).x;if(h<=-.35)return{x:side};
+ const A=ball();if(!A.length&&!side.length)return{x:[]};const u=(h+.35)/.7,w=u*u*(3-2*u),f=x=>fin([P,...x,Q],ARC+1).p,B1=f(A),B2=f(side);return{x:B1.map((p,i)=>[0,1,2].map(j=>p[j]*w+B2[i][j]*(1-w))).slice(1,-1)}}
+// 원기둥을 감는 길: 축을 따라 본 접선-호-접선을 펼친 나선. ref는 이어서 셀 각도
+function cyl(P,Q,o,N,ref){const f=p=>{const v=sub(p,o.c),h=dot(v,o.u);return{h,v:sub(v,mul(o.u,h))}},a=f(P),b=f(Q),nn=unit(f(add(o.c,N)).v),e=cross(o.u,nn),an=v=>Math.atan2(dot(v,e),dot(v,nn)),ta=an(a.v),raw=wrap(an(b.v)-ta);
+ // 처음 한 번: 두 끝 사이에서 N(각도 0)을 지나는 쪽을 고른다
+ let d;if(ref===undefined){const tb=an(b.v);d=tb-ta}else d=raw+2*Math.PI*Math.round((ref-raw)/2/Math.PI);
+ const la=len(a.v),lb=len(b.v),R=Math.min(o.R,la*.999,lb*.999),g=Math.abs(d),s=Math.sign(d)||1,pa=Math.acos(R/la),pb=Math.acos(R/lb),w=g-pa-pb;if(w<=0)return{x:[],d};
+ const t1=Math.sqrt(la*la-R*R),t2=Math.sqrt(lb*lb-R*R),L=t1+R*w+t2,x=[];for(let i=0;i<=ARC;i++){const y=ta+s*(pa+w*i/ARC),h=a.h+(b.h-a.h)*(t1+R*w*i/ARC)/L;x.push(add(o.c,add(mul(o.u,h),add(mul(nn,R*Math.cos(y)),mul(e,R*Math.sin(y))))))}return{x,d}}
 G.MuscleModel={Model,NEUTRAL,scapOf,at,qv,qm,qft,qmix,sub,add,unit,len,qc};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,5 +1,4 @@
 # Z-Anatomy 장면에서 다리, 아래팔·손, 척추 구역의 뼈·근육·계산용 가닥을 뽑아 regions/*.json을 만든다.
-# 결과는 실행한 폴더에 leg.json, fore.json, spine.json으로 나온다.
 # 필요: ATLAS = Muscle-Action-Atlas 폴더, ZA_PKL = 그 도구로 만든 모형 꾸러미, ARM = 어깨 구역 model.json
 import os,sys,json,pickle,base64,numpy as np,warnings; warnings.filterwarnings('ignore')
 AT=os.environ['ATLAS']; sys.path[:0]=[AT+'/engine',AT+'/data']
@@ -123,6 +122,12 @@ def make(out,L,fmap,par,cen):
         # brim: 엉덩두덩융기를 넘은 뒤로는 골반에 묶인 마디를 두지 않는다
         for n,(p,a,b) in enumerate([] if 'fan' in opt else strands(v,f,og,ig,K,**{k:opt[k] for k in('qt','fo','fi') if k in opt})):
             if 'start' in opt: p=np.r_[[opt['start'][n]],p[1:]]  # 이는곳을 부착 부위 메시로 바로잡는다
+            if 'core' in opt:  # 무릎 둘레에서는 살의 겉이 아니라 단면 가운데를 지나게 한다
+                q=p.copy()
+                for i in range(1,len(p)-1):
+                    w=np.clip((.11-abs(p[i,2]-opt['core']))/.03,0,1); g=v[(np.abs(v[:,2]-p[i,2])<.009)]
+                    if w and len(g)>5: q[i,:2]=p[i,:2]*(1-w)+(g[:,:2].max(0)+g[:,:2].min(0))/2*w
+                p=smooth(q,2)
             if 'tail' in opt: p=smooth(res(np.r_[p,[opt['tail']]],40),2)
             ch=path(fmap(a),opt.get('end') or fmap(b))
             while ch[-1][0] in 'MD' and ch[-1][1:].isdigit() and p[-1][2]>cen[ch[-1]][2]-.002: ch=ch[:-1]
@@ -132,26 +137,35 @@ def make(out,L,fmap,par,cen):
         if not ko: ko,old=m['ko'],m['old']
         print(' ',id,old,'가닥',len(st),{'>'.join(x['ch']) for x in st},'cm',[round(sum(np.linalg.norm(np.diff(np.array(x['k'])[:,1:],axis=0),axis=1))*100) for x in st]); muscle(out,id,aid,ko,old,st,v,f,opt.get('tri',700))
 # ───────── 다리 ─────────
+def kneeaxis(kn):
+    """무릎 굽힘 축: 넙다리뼈 안쪽·가쪽 관절융기 뒤쪽 윤곽에 맞춘 원의 중심(두 원의 평균)"""
+    from scipy.spatial import ConvexHull
+    from scipy.optimize import least_squares
+    f=B.gv('fem.r'); c=f[f[:,2]<kn[2]+.05]-kn; r=[]
+    for k in(c[:,0]>.010,c[:,0]<-.010):
+        q=c[k][:,1:]; h=q[ConvexHull(q).vertices]; p=h[(h[:,0]>-.012)&(h[:,1]<.014)&((h[:,0]>0)|(h[:,1]<0))]
+        r.append(least_squares(lambda x:np.hypot(p[:,0]-x[0],p[:,1]-x[1])-x[2],[-.005,0,.02]).x)
+    m=np.mean(r,0); print('무릎 축 옮김 mm',(m*1000).round(1)); return kn+[0,m[0],m[1]]
 def leg():
-    hp,kn,an,stj=J['hip.r'],J['kn.r'],J['an.r'],J['st.r']; out=dict(mus=[],bone=[])
-    out['fr']=[dict(id='P',par=None,c=r5(hp),ops=[]),dict(id='F',par='P',c=r5(hp),ops=[R('hadd',1,Z,hp),R('abd',1,Y,hp),R('hip',-1,X,hp),R('irot',1,hp-kn,hp)]),
+    hp,kn0,an,stj=J['hip.r'],J['kn.r'],J['an.r'],J['st.r']; kn=kneeaxis(kn0); out=dict(mus=[],bone=[])
+    out['fr']=[dict(id='P',par=None,c=r5(hp),ops=[]),dict(id='F',par='P',c=r5(hp),ops=[R('hadd',1,Z,hp),R('abd',1,Y,hp),R('hip',-1,X,hp),R('irot',1,hp-kn0,hp)]),
      dict(id='T',par='F',c=r5(kn),ops=[R('knee',1,X,kn),R('tirot',1,Z,kn)]),dict(id='K',par='F',c=r5(kn),ops=[R('knee',.62,X,kn),['t','knee',60,[0,.011,0]]]),
      dict(id='A',par='T',c=r5(an),ops=[R('ank',-1,X,an)]),dict(id='O',par='A',c=r5(stj),ops=[R('inv',1,[.25,-.72,.65],stj)])]
     par=dict(P=None,F='P',T='F',A='T',O='A'); cen=dict(F=hp,T=kn,A=an,O=stj)
     fmap=lambda g:'P' if g=='pelvis' or g in SPINE else {'fem':'F','tib':'T','pat':'T','tal':'A'}.get(g[:3],'O')
     ti=o['Tibia.r']['v']; tub=ti[(ti[:,2]>kn[2]-.075)&(ti[:,2]<kn[2]-.045)]; tub=tub[tub[:,1].argmin()].astype(float)
     cut=lambda n,qs:(lambda v:[v[(v[:,1]>=np.quantile(v[:,1],a))&(v[:,1]<=np.quantile(v[:,1],b))].mean(0) for a,b in qs])(patch(n))
-    q={'FT':('A',.055)}; h={'PF':('L',0,.72),'FT':('A',.045)}; ak={'TA':('A',.035),'AO':('A',.03)}; ham=lambda b:{'PF':('L',0,b),'FT':('D',.10,9)}
+    q={'FT':('A',.055)}; h={'PF':('L',0,.72),'FT':('A',.045)}; ak={'TA':('A',.035),'AO':('A',.03)}; ham=lambda b,t=.03:{'PF':('L',0,b),'FT':('D',.05,t)}
     L=[('iliacus','iliacus','','',3,{'PF':('L',.62,1)},dict(brim=.868)),('psoas','psoas-major','','',4,{'PF':('L',.72,1)},dict(brim=.868)),
-    ('rf','rectus-femoris','','',2,{'PF':('L',0,.4),**q},dict(tail=tub,end='T',start=cut('Rectus femoris muscle.or',[(0,.3),(.2,.5)]))),('sart','sartorius','','',1,{'PF':('L',0,.35),'FT':('D',.10,9)},{}),('tfl','tensor-fasciae-latae','','',2,{'PF':('L',0,.45),'FT':('D',.02,9)},dict(i=['tib.r'],start=cut('Tensor fasciae latae.or',[(0,.5),(.5,1)]))),
+    ('rf','rectus-femoris','','',2,{'PF':('L',0,.4),**q},dict(tail=tub,end='T',start=cut('Rectus femoris muscle.or',[(0,.3),(.2,.5)]))),('sart','sartorius','','',1,{'PF':('L',0,.35),'FT':('D',.05,.03)},dict(core=kn[2])),('tfl','tensor-fasciae-latae','','',2,{'PF':('L',0,.45),'FT':('D',.02,9)},dict(i=['tib.r'],start=cut('Tensor fasciae latae.or',[(0,.5),(.5,1)]))),
     ('gmax_u','gluteus-maximus','큰볼기근 위섬유','대둔근 상부',5,{'PF':('X',-.075,-.112)},dict(half='up')),('gmax_l','gluteus-maximus','큰볼기근 아래섬유','대둔근 하부',5,{'PF':('X',-.075,-.112)},dict(half='lo')),
     *[(f'gmed_{k}','gluteus-medius',f'중간볼기근 {w1}',f'중둔근 {w2}',2,{},dict(part=(q0,q1),fan=fan(patch('Gluteus medius muscle.or'),patch('Gluteus medius muscle.er'),[(q0,(q0+q1)/2),((q0+q1)/2,q1)]))) for k,w1,w2,q0,q1 in(('a','앞섬유','전방섬유',0,1/3),('m','가운데섬유','중간섬유',1/3,2/3),('p','뒤섬유','후방섬유',2/3,1))],
     *[(f'gmin_{k}','gluteus-minimus',f'작은볼기근 {w1}',f'소둔근 {w2}',2,{},dict(part=(q0,q1),fan=fan(patch('Gluteus minimus muscle.or'),touch('Gluteus minimus muscle.r','Femur.r'),[(q0,(q0+q1)/2),((q0+q1)/2,q1)]))) for k,w1,w2,q0,q1 in(('a','앞섬유','전방섬유',0,.5),('p','뒤섬유','후방섬유',.5,1))],
     ('piri','piriformis','','',2,{},{}),('obint','obturator-internus','','',2,{'PF':('L',.5,1)},{}),('obext','obturator-externus','','',2,{'PF':('L',.45,1)},{}),('qf','quadratus-femoris','','',2,{},{}),
     ('pect','pectineus','','',2,{},{}),('addl','adductor-longus','','',2,{},{}),('addb','adductor-brevis','','',2,{},{}),
     ('addm','adductor-magnus','큰모음근 모음근부분','대내전근 내전근부',3,{},dict(mesh=['Adductor magnus'],fo='v[:,1]<np.quantile(v[po,1],.6)',fi='v[:,2]>.6')),('addh','adductor-magnus','큰모음근 궁둥관절융기부분','대내전근 햄스트링부',2,{},dict(mesh=['Adductor magnus'],fo='v[:,1]>=np.quantile(v[po,1],.6)',fi='v[:,2]<.56')),
-    ('grac','gracilis','','',1,ham(.6),{}),('bfl','biceps-femoris','넙다리두갈래근 긴갈래','대퇴이두근 장두',2,ham(.72),dict(mesh=['Long head of biceps femoris'],o=['pelvis'])),('bfs','biceps-femoris','넙다리두갈래근 짧은갈래','대퇴이두근 단두',2,{'FT':('D',.10,9)},dict(mesh=['Short head of biceps femoris'],o=['fem.r'])),
-    ('st','semitendinosus','','',1,ham(.7),{}),('sm','semimembranosus','','',2,ham(.75),{}),
+    ('grac','gracilis','','',1,ham(.6),dict(core=kn[2])),('bfl','biceps-femoris','넙다리두갈래근 긴갈래','대퇴이두근 장두',2,ham(.72),dict(core=kn[2],mesh=['Long head of biceps femoris'],o=['pelvis'])),('bfs','biceps-femoris','넙다리두갈래근 짧은갈래','대퇴이두근 단두',2,{'FT':('D',.05,.02)},dict(core=kn[2],mesh=['Short head of biceps femoris'],o=['fem.r'])),
+    ('st','semitendinosus','','',1,ham(.7),dict(core=kn[2])),('sm','semimembranosus','','',2,ham(.75),dict(core=kn[2])),
     ('vl','vastus-lateralis','','',3,q,dict(tail=tub,end='T')),('vi','vastus-intermedius','','',3,q,dict(tail=tub,end='T')),('vm','vastus-medialis','','',3,q,dict(tail=tub,end='T')),
     ('gcm','gastrocnemius','장딴지근 안쪽갈래','비복근 내측두',2,{'FT':('D',.03,.08),**ak},dict(mesh=['Medial head of gastrocnemius','Calcaneal tendon'])),('gcl','gastrocnemius','장딴지근 가쪽갈래','비복근 외측두',2,{'FT':('D',.03,.08),**ak},dict(mesh=['Lateral head of gastrocnemius','Calcaneal tendon'])),
     ('sol','soleus','','',3,ak,{}),('popl','popliteus','','',2,{'FT':('L',0,1)},{}),
@@ -218,15 +232,22 @@ def fore():
 def spine():
     global NP; NP=40
     out=dict(mus=[],bone=[]); hp=(J['hip.r']+J['hip.l'])/2
-    lum={'L5':(.2,.12,.05),'L4':(.2,.16,.05),'L3':(.18,.18,.05),'L2':(.15,.18,.06),'L1':(.12,.16,.08),'T12':(.08,.1,.22),'T11':(.04,.06,.22),'T10':(.03,.04,.27)}; th={f'T{i}':1/9 for i in range(1,10)}
-    cv={'C7':(.14,.18,.09),'C6':(.17,.18,.09),'C5':(.18,.18,.09),'C4':(.17,.18,.09),'C3':(.12,.14,.09),'C2':(.08,.08,.05),'C1':(.04,.0,.5),'skull':(.10,.06,0)}
+    # 앞뒤·옆 굽힘의 몫은 가정한 값. 돌림의 몫만 살아 있는 사람을 잰 논문 값이다(뼈 이름은 그 뼈와 바로 아래 뼈 사이의 이음새).
+    lum={'L5':(.2,.12),'L4':(.2,.16),'L3':(.18,.18),'L2':(.15,.18),'L1':(.12,.16),'T12':(.08,.1),'T11':(.04,.06),'T10':(.03,.04)}; th={f'T{i}':1/9 for i in range(1,10)}
+    cv={'C7':(.14,.18),'C6':(.17,.18),'C5':(.18,.18),'C4':(.17,.18),'C3':(.12,.14),'C2':(.08,.08),'C1':(.04,.0),'skull':(.10,.06)}
+    # 목 돌림: Ishii 2004(C1-C2 36.2°, 뒤통수-C1 1.7°)와 Ishii 2004(C2-C3부터 C7-T1). 합이 1이 되게 나눈다
+    NR={'skull':1.7,'C1':36.2,'C2':2.2,'C3':4.5,'C4':4.6,'C5':4.0,'C6':1.6,'C7':1.5}; NR={k:round(x/sum(NR.values()),4) for k,x in NR.items()}
+    # 몸통 돌림: 등뼈는 Fujimori 2012, 허리뼈는 Fujii 2007(L1-L2부터 L5-S1까지 1.2~1.7°, 가운데 1.45°)
+    TR={'T1':1.2,'T2':1.6,'T3':1.4,'T4':1.6,'T5':1.8,'T6':1.9,'T7':2.3,'T8':2.5,'T9':2.7,'T10':2.6,'T11':1.3,'T12':.5,**{f'L{i}':1.45 for i in range(1,6)}}; TR={k:round(x/sum(TR.values()),4) for k,x in TR.items()}
     lv=['P']+SPINE+['skull']; out['fr']=[dict(id='P',par=None,c=r5(hp),ops=[])]; p='P'
     for v in SPINE+['skull']:
         c=J[v]; ops=[]
-        for key,ax,j in(('f',X,0),('l',-Y,1),('r',-Z,2)):
+        for key,ax,j in(('f',X,0),('l',-Y,1)):
             if v in lum: ops.append(R('l'+key,lum[v][j],ax,c))
             if v in th: ops.append(R('t'+key,th[v],ax,c))
             if v in cv and cv[v][j]: ops.append(R('n'+key,cv[v][j],ax,c))
+        if v in TR: ops.append(R('tr',TR[v],-Z,c))
+        if v in NR: ops.append(R('nr',NR[v],-Z,c))
         out['fr'].append(dict(id=v,par=p,c=r5(c),ops=ops)); p=v
     zc=[B.V('Sacrum')[:,2].max()-.02]+[float(B.vc[v][2]) for v in SPINE]+[float(J['skull'][2])+.012]
     def fmap(g):
@@ -251,15 +272,27 @@ def spine():
             if a==b and a=='P': continue
             ch,s,keep=lev(p,a,b,mode,cap); st.append(strand(p,ch,s,keep))
         print(' ',id,old or m['old'],len(st),[x['ch'][0]+'>'+x['ch'][-1] for x in st],[round(arc(np.array(x['k'])[:,1:])[-1]*100) for x in st]); muscle(out,id,aid,ko or m['ko'],old or m['old'],st,v,f,tri)
+    # 다열근: 아래 뼈의 유두돌기(허리)·가로돌기(등)·관절돌기(목)에서 두세 마디 위 가시돌기로 곧게 간다
+    def spin(v): q=B.gv(v); q=q[np.abs(q[:,0])<.009]; return q[q[:,1]>=np.quantile(q[:,1],.97)].mean(0)*[0,1,1]+[-.002,0,0]
+    def proc(v):
+        if v=='P': q=B.V('Sacrum'); q=q[(q[:,0]<-.012)&(q[:,0]>-.03)&(q[:,2]>q[:,2].max()-.03)]; return q[np.argsort(-q[:,1])[:8]].mean(0)
+        q=B.gv(v); q=q[(q[:,0]<0)&(q[:,1]>np.quantile(q[:,1],.45))]
+        if v[0]=='T' and v not in('T12',): return q[np.argsort(q[:,0])[:8]].mean(0)
+        k=q[(q[:,2]>np.quantile(q[:,2],.6))&(q[:,0]<np.quantile(q[:,0],.5))]; return k[np.argsort(-k[:,1])[:8]].mean(0)
+    def multi(id,aid,pairs,tri=700):
+        m,v,f=get(aid); c=v[f].mean(1)[:,0]<0; f=f[c]; u,ix=np.unique(f,return_inverse=True); v,f=v[u],ix.reshape(-1,3); st=[]
+        for a,b in pairs:
+            p=np.linspace(proc(a),spin(b),12); ch,s,keep=lev(p,a,b,'L',False); st.append(strand(p,ch,s,keep))
+        print(' ',id,[(a,b,(proc(a)*1000).round().tolist(),(spin(b)*1000).round().tolist()) for a,b in pairs]); muscle(out,id,aid,m['ko'],m['old'],st,v,f,tri)
     add('scm','sternocleidomastoid',3,'L'); add('sca','scalenus-anterior',3,'L'); add('scm2','scalenus-medius',4,'L'); add('scp','scalenus-posterior',2,'L')
     add('lcol','longus-colli',3); add('lcap','longus-capitis',3)
-    add('spcap','splenius-capitis',3,'L'); add('spcol','splenius-colli',2,'L'); add('sscol','semispinalis-colli',3); add('lgcap','longissimus-capitis',2,'L'); add('lgcol','longissimus-colli',2); add('mfcol','multifidus-colli',3)
+    add('spcap','splenius-capitis',3,'L'); add('spcol','splenius-colli',2,'L'); add('sscol','semispinalis-colli',3); add('lgcap','longissimus-capitis',2,'L'); add('lgcol','longissimus-colli',2); multi('mfcol','multifidus-colli',[('C5','C2'),('C6','C3'),('C7','C4')])
     add('rcpm','rectus-capitis-posterior-major',1,'L'); add('oci','obliquus-capitis-inferior',1,'L')
     old={m['id']:m for m in ARM['mus']}
     for id,aid,end in(('trap_u','trapezius-descending','T5'),('lev','levator-scapulae','T5'),('lat','latissimus-dorsi','T5')):
         m=old[id]; st=[]
         for x in m['st']:
-            p=res(np.array(x['p']),40); g=[y for y in TB[aid]['o'] if y in B.bones]; a=fmap(g[int(np.argmin([B.kd(y).query(p[0])[0] for y in g]))]); ch,s,keep=lev(p,a,end,'L' if id=='lev' else 'A',False); st.append(strand(p,ch,s,keep))
+            p=res(np.array(x['p']),40); g=[y for y in TB[aid]['o'] if y in B.bones]; a=fmap(g[int(np.argmin([B.kd(y).query(p[0])[0] for y in g]))]); ch,s,keep=lev(p,a,end,'L' if id!='lat' else 'A',False); st.append(strand(p,ch,s,keep))
         print(' ',id,[x['ch'][0]+'>'+x['ch'][-1] for x in st]); out['mus'].append(dict(id=id,atlas=aid,ko=m['ko'],old=m['old'],obs={},st=st,mesh=m['mesh']))
     add('ra','rectus-abdominis',3,cap=True)
     cyl=lambda p:np.arctan2(-(p[...,0]),-(p[...,1]-.03))  # 앞 가운데 0, 오른쪽으로 +
@@ -268,7 +301,7 @@ def spine():
         return c
     add('eo','external-oblique',7,cap=True,mid=True,cost=fib(1),tri=1800); add('io','internal-oblique',6,cap=True,mid=True,cost=fib(-1),tri=1500)
     add('ql','quadratus-lumborum',4,'L'); add('psoas','psoas-major',4,o=['T12','L1','L2','L3','L4','L5'])
-    add('icl','iliocostalis-lumborum',4); add('ict','iliocostalis-thoracis',3); add('lgt','longissimus-thoracis',5,tri=1200); add('spt','spinalis-thoracis',3); add('sst','semispinalis-thoracis',3); add('mfl','multifidus-lumborum',4); add('mft','multifidus-thoracis',4)
+    add('icl','iliocostalis-lumborum',4); add('ict','iliocostalis-thoracis',3); add('lgt','longissimus-thoracis',5,tri=1200); add('spt','spinalis-thoracis',3); add('sst','semispinalis-thoracis',3); multi('mfl','multifidus-lumborum',[('L3','L1'),('L4','L1'),('L5','L2'),('P','L3')]); multi('mft','multifidus-thoracis',[('T6','T3'),('T8','T5'),('T10','T7'),('T12','T9')])
     bones(out,'P',gb('pelvis'),5000)
     for v in SPINE: bones(out,v,gb(v),650)
     bones(out,'skull',gb('skull','mandible'),16000); bones(out,'T5',gb('sternum')+B.cart,4000); bones(out,'T5',gb('clav.r','clav.l','scap.r','scap.l','hum.r','hum.l'),7000); bones(out,'P',gb('fem.r','fem.l'),2400)

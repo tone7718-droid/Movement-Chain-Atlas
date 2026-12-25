@@ -8,7 +8,7 @@ const JOINTS=[['neck','경추','목',3],['trunk','체간','몸통',1],['hip','�
 ['shoulder','견관절','어깨',3],['scapula','견갑골','어깨뼈',3],['elbow','주관절','팔꿈치',3],['forearm','전완','아래팔',1],['wrist','손목관절','수관절',1]];
 // 처음 열 때 필요한 부위만 받는다. arm은 engine.js, 나머지는 chain.js로 계산한다
 const REGION={shoulder:'arm',scapula:'arm',elbow:'arm',hip:'leg',knee:'leg',ankle:'leg',forearm:'fore',wrist:'fore',neck:'spine',trunk:'spine'},FILES={arm:'model.json',leg:'regions/leg.json',fore:'regions/fore.json',spine:'regions/spine.json'};
-const NOTE={neck:'오른쪽 근육만 색으로 보여요. 목뼈 마디마다 나누어 움직이는 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 등뼈와 허리뼈가 나누어 움직이는 비율은 가정한 값이에요.'};
+const NOTE={neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'기울임에서 전거근과 능형근 값은 참고만 하세요. 어깨뼈가 갈비뼈에 닿아 미끄러지는 것을 계산하지 않아요.'};
 const B=(id,joint,ko,lay,key,from,to,def,cam,movers,x={})=>({id,joint,ko,lay,key,from,to,def,cam,movers,state:'draft',...x});
 /* 다리·아래팔·척추. from에서 to까지 max도로 나눈다. aux: 함께 정하는 다른 관절의 자세(두 관절 근육 때문에 필요). 첫 값이 기본.
    movers에서 뺀 것: 도감에서 굽힌 자세의 작용이거나 다른 섬유(앞·뒤, 위·아래)의 작용인 근육. */
@@ -43,8 +43,8 @@ C('trunk-flexion','trunk','굴곡','허리 숙이기','spine/flexion',{},{lf:52,
 C('trunk-extension','trunk','신전','허리 젖히기','spine/extension',{},{lf:-18,tf:-7},25,25,[235,6],['icl','ict','lgt','spt','sst','mfl','mft','ql']),
 C('trunk-side-bending-right','trunk','오른쪽 측굴','오른쪽으로 기울이기','spine/lateral flexion',{},{ll:27,tl:8},35,30,[190,6],['ql','eo','io','icl','lgt']),
 C('trunk-side-bending-left','trunk','왼쪽 측굴','왼쪽으로 기울이기','',{},{ll:-27,tl:-8},35,30,[215,6],[]),
-C('trunk-rotation-right','trunk','오른쪽 회전','오른쪽으로 몸통 돌리기','spine/ipsilateral rotation',{},{lr:28,tr:12},40,40,[325,8],['io']),
-C('trunk-rotation-left','trunk','왼쪽 회전','왼쪽으로 몸통 돌리기','spine/contralateral rotation',{},{lr:-28,tr:-12},40,40,[325,8],['eo','mfl','mft','sst'])];
+C('trunk-rotation-right','trunk','오른쪽 회전','오른쪽으로 몸통 돌리기','spine/ipsilateral rotation',{},{tr:30},30,30,[325,8],['io']),
+C('trunk-rotation-left','trunk','왼쪽 회전','왼쪽으로 몸통 돌리기','spine/contralateral rotation',{},{tr:-30},30,30,[325,8],['eo','mfl','mft','sst'])];
 // from/to의 숫자 자세 사이를 0..max도로 나눈다. 각도 표시는 k축의 값
 const LIST=[
 B('shoulder-flexion','shoulder','굴곡','팔을 앞으로 들기','glenohumeral/flexion',{},{elev:160},150,[222,6],['pmaj_c','delt_a','cbr','bic_l','bic_s'],{k:'elev'}),
@@ -68,14 +68,18 @@ B('elbow-extension','elbow','신전','굽힌 팔꿈치 펴기','elbow/extension'
 ...CH];
 // 도감과 어긋나는 곳에 붙이는 설명. 원인은 모두 추정이다.
 const WHY={
-'shoulder-extension/lat':'갈래에 따라 늘어나기도 하고 짧아지기도 해서 평균이 0에 가까워요. 앞으로 든 팔을 되돌리는 동안에는 모든 갈래가 짧아져요.',
+'neck-rotation-left/sscol':'짧아지지만 기준에 조금 못 미쳐요. 아래쪽 목뼈는 돌림이 마디마다 몇 도뿐이에요.',
+'neck-rotation-right/spcol':'짧아지지만 기준에 조금 못 미쳐요. 목 돌림의 대부분이 이 근육 위쪽(고리뼈와 중쇠뼈 사이)에서 일어나서예요.',
+'knee-flexion/sart':'무릎을 편 자세에서는 힘줄이 굽힘 축보다 앞을 지나 길어지다가, 60°를 넘기면 짧아져요. 이 모형의 봉공근이 앞쪽으로 지나는 탓일 수 있어요.',
+'hip-extension/st':'짧아지지만 신전 각도가 20°로 작아 기준에 조금 못 미쳐요.',
+'shoulder-extension/lat':'엉덩뼈·허리에서 온 갈래는 거의 그대로이고 등뼈에서 온 갈래는 짧아져서 평균이 작아요. 앞으로 든 팔을 되돌리는 동안에는 모든 갈래가 짧아져요.',
 'shoulder-extension/pmaj_s':'이 갈래는 앞으로 든 팔을 중립까지 내릴 때 신전을 도와요. 중립보다 뒤로 가면 늘어나는 게 자연스러워서, 모형보다 비교 기준의 문제로 보여요.',
 'shoulder-extension/tri_o':'중립에서 뒤로 40°까지만 재서 변화가 작아요. 앞으로 든 팔을 되돌리는 동안에는 더 짧아져요.',
-'shoulder-internal-rotation/lat':'힘줄이 위팔뼈를 감아 도는 모양을 단순하게 그려서 돌림에 거의 반응하지 않는 것 같아요. 먼저 고칠 곳이에요.',
-'shoulder-horizontal-abduction/infra':'두 갈래는 짧아지고 두 갈래는 늘어나서 평균이 0에 가까워요.',
-'scapula-depression/trap_l':'내린 각도가 12°로 작고, 갈래마다 방향이 달라요.',
-'scapula-upward-rotation/trap_l':'두 갈래는 짧아지는데 한 갈래가 크게 늘어나서 평균이 0에 가까워요. 어깨뼈 회전축 가까이에 붙는 근육이라 축 위치에 민감해요.',
-'scapula-anterior-tilt/pmin':'부리돌기가 이 모형의 기울임 축 바로 아래에 있어, 앞으로 숙여도 거의 움직이지 않아요. 축 위치를 다시 봐야 해요.',
+'shoulder-internal-rotation/lat':'닿는곳을 고친 뒤 모든 갈래가 짧아지는 쪽으로 맞았어요. 약 5mm 짧아지지만 근육이 30cm쯤으로 길어서 %로는 작게 나와요.',
+'shoulder-horizontal-abduction/infra':'위쪽 두 갈래는 짧아지고 아래쪽 두 갈래는 늘어나서 평균이 0에 가까워요.',
+'scapula-depression/trap_l':'등뼈 아래쪽에서 온 네 갈래는 짧아지고, 가장 위 갈래(등뼈 4번 근처)는 옆으로 지나서 길어져요.',
+'scapula-upward-rotation/trap_l':'아래쪽 세 갈래는 짧아지고 위쪽 두 갈래는 길어져요. 닿는곳이 어깨뼈 회전축 가까이 있어서 축 위치에 민감해요.',
+'scapula-anterior-tilt/pmin':'아래 두 갈래는 조금 짧아지고 위 두 갈래는 조금 길어져요. 부리돌기가 앞으로 숙일 때 내려가면서 뒤로도 가서 서로 지워져요. 봉우리빗장관절을 축으로 했을 때의 값이에요.',
 'hip-extension/sm':'짧아지지만 신전 각도가 20°로 작아 기준에 조금 못 미쳐요.',
 'hip-extension/gmax_u':'위쪽 갈래는 옆으로 눕다시피 지나서, 뒤로 뻗는 것보다 벌리고 바깥으로 돌리는 데 더 많이 짧아져요.',
 'hip-extension/addh':'고치지 않았어요. 사체와 CT 연구에서도 중립 자세의 지레팔이 15mm로 작고, 고관절을 굽힐수록 커져요. 굽힌 다리를 펼 때 크게 짧아지는 근육이에요.',
@@ -83,14 +87,10 @@ const WHY={
 'hip-internal-rotation/gmed_a':'부착점을 고친 뒤 처음 20°까지는 조금 짧아지고 그 뒤로 되돌아와요. 사체 연구에서도 중립 자세의 내회전 지레팔은 작아요. 고관절을 90° 굽히면 크게 짧아져요.',
 'hip-internal-rotation/gmin_a':'처음 10°까지는 그대로이고 그 뒤로 조금 길어져요. 고관절을 90° 굽히면 크게 짧아져요.',
 'hip-internal-rotation/tfl':'이는곳을 고친 뒤 방향은 맞지만, 중립 자세에서는 변화가 아주 작아요.',
-'ankle-plantarflexion/tp':'짧아지지만 발목 축에 가깝고 힘줄이 길어서 %가 작아요.',
-'ankle-inversion/ta':'이 모형의 내번 축 바로 가까이를 지나요. 축 위치에 민감한 곳이에요.',
+'ankle-plantarflexion/tp':'고치지 않았어요. 사체 연구에서도 저측굴곡 작용이 다른 근육보다 훨씬 작았어요.',
+'ankle-inversion/ta':'고치지 않았어요. 사체 10개를 잰 연구에서도 내번 지레팔이 평균 3.8mm로 아주 작고, 일부 표본에서는 외번 쪽이었어요.',
 'wrist-radial-deviation/fcr':'짧아지지만 손목 축 가까이를 지나서 변화가 작아요.',
-'neck-rotation-right/lgcap':'한 갈래는 짧아지고 한 갈래는 길어져서 평균이 0에 가까워요.',
-'neck-rotation-left/mfcol':'갈래가 짧고 목뼈 마디마다 나눈 회전 비율에 민감해요.',
-'trunk-rotation-left/mfl':'허리뼈의 회전 각도가 작아서 변화도 작아요.',
-'trunk-rotation-left/mft':'갈래마다 방향이 갈리고 변화가 작아요. 등뼈 마디마다 나눈 회전 비율에 민감해요.',
-'trunk-rotation-left/sst':'짧아지지만 기준에 조금 못 미쳐요.'};
+'neck-rotation-right/lgcap':'한 갈래는 짧아지고 한 갈래는 길어져서 평균이 0에 가까워요.'};
 // 몸통 움직임에서 목 근육은 따지지 않는다(빗장뼈와 어깨뼈를 T5에 묶어 둔 탓에 생기는 가짜 변화를 막는다)
 const SKIP={trunk:new Set('scm sca scm2 scp lcol lcap spcap spcol sscol lgcap lgcol mfcol rcpm oci trap_u lev'.split(' '))};
 // 서로 반대인 움직임. 둘 다 같은 방향으로 변하는 근육은 모형을 의심해 볼 곳이다
