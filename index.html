@@ -92,8 +92,18 @@ pre{overflow-x:auto;background:var(--deep);border-radius:14px;padding:18px 20px;
  .side{padding-top:18px;overflow:visible}
 }
 ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-radius:0 0 14px 14px}
+.lad{display:grid;gap:6px;margin:16px 0}.lr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr);gap:8px 20px;align-items:center;text-align:start;background:var(--deep);border-color:transparent;padding:12px 16px;width:100%}.lr[aria-pressed=true]{background:var(--deep);color:var(--ink);border-color:var(--key)}
+.cells{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px 10px;font-size:15px;font-weight:700}.cells small{display:block;color:var(--soft);font-weight:500;font-size:13px}
+.rg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 24px;margin:0 0 20px}.rg dt{font-weight:700}.rg dd{margin:0;color:var(--soft);font-size:15px}
+#dt{margin-top:48px;scroll-margin-top:16px}.two2{display:grid;grid-template-columns:1fr 1fr;gap:12px}#st .card{background:var(--deep)}.ask{margin-top:12px}#st p.say{max-width:40em}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;background:var(--deep);border-radius:14px;padding:16px;margin:12px 0}.lab.one{grid-template-columns:minmax(0,1fr);max-width:620px;gap:12px}.lab canvas{display:block;width:100%;height:min(56vh,440px)}.lab .seg{margin:8px 0 0}.lab .bar:hover{background:none}#st .bar{padding-inline:0}
+.st{padding-inline-start:1.4em;max-width:46em}.st li{margin-bottom:6px}.stop{border:2px solid var(--short);border-radius:12px;padding:12px 16px;max-width:46em}
+.lf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;max-width:720px;margin-top:16px;align-items:end}.lf label:not(.chk){display:grid;gap:4px;font-size:15px}.lf .wide,.lf fieldset{grid-column:1/-1}.lf fieldset{border:0;padding:0;margin:0}.lf legend{font-size:15px;padding:0}.lf input:not([type=radio]),.lf select,.lf textarea{width:100%;min-height:44px;background:var(--deep);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit}.lf textarea{min-height:88px;resize:vertical}.lf ::placeholder{color:var(--soft);opacity:1}
+.go{background:var(--key);border-color:var(--key);color:var(--deep);font-weight:700}.fb{border:2px solid var(--line);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
+.tb{overflow-x:auto}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:start;padding:8px 20px 8px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:14px}.rec{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);max-width:720px}.rec button{flex:none}
+@media(max-width:860px){.lr{grid-template-columns:minmax(0,1fr)}.cells{grid-template-columns:repeat(3,minmax(0,1fr))}.rg{grid-template-columns:repeat(2,minmax(0,1fr))}.two2,.lab{grid-template-columns:minmax(0,1fr)}.lab{padding:12px}.lab canvas{height:300px}}
 </style></head><body>
-<header><h1>움직임 연결 도감 견본</h1><nav aria-label="화면"><a href="#move">움직여 보기</a><a href="#check">계산 확인</a><a href="#chain">먼 부위 연결</a><a href="#plan">개발 순서</a></nav></header>
+<header><h1>움직임 연결 도감 견본</h1><nav aria-label="화면"><a href="#move">움직여 보기</a><a href="#study">임상 추론</a><a href="#check">계산 확인</a><a href="#chain">먼 부위 연결</a><a href="#plan">개발 순서</a></nav></header>
 <section id="move">
  <div class="stage" id="stage"><div class="top"><h2 id="head" aria-live="polite">모형을 불러오는 중이에요</h2><p id="sub"></p><div class="key"><span><i style="background:#2f9eff"></i>길어짐</span><span><i style="background:#ff6b29"></i>짧아짐</span><span><i style="background:#cc998a"></i>거의 그대로</span></div></div><div id="load"></div>
  <div class="views" id="views"></div></div>
@@ -105,6 +115,7 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
   <p class="soft sm">개발 중인 견본이에요. 근육 살의 모양은 설명용이고, 숫자는 이는곳에서 닿는곳까지 이은 길의 길이예요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
  </div>
 </section>
+<section id="study"><div class="page" id="st"></div></section>
 <section id="check"><div class="page">
  <h2 id="vh">움직임마다 주동근이 짧아지는지 봤어요</h2>
  <p>어떤 움직임을 만드는 근육은 그 움직임에서 짧아져야 맞아요. 그래서 근육 작용 도감에 적힌 작용과 이 모형의 계산을 견주었어요. 숫자는 이 페이지가 지금 계산한 값이에요.</p>
@@ -156,5 +167,5 @@ checks/         주동근 방향, 값이 튀는 곳, 반대 움직임 검사</pr
 <p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
 
 </div></section>
-<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="chain.js"></script><script src="movements.js"></script><script src="plain.js"></script><script src="links.js"></script><script src="view.js"></script><script src="content.js"></script><script src="app.js"></script>
+<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="chain.js"></script><script src="movements.js"></script><script src="plain.js"></script><script src="links.js"></script><script src="view.js"></script><script src="content.js"></script><script src="study.js"></script><script src="study-view.js"></script><script src="app.js"></script>
 </body></html>
