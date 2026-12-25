@@ -26,6 +26,7 @@ def tess(v,f,a=.6):
     m=m*(1-a)+a*(pr(0)+pr(1))/2; A,B,C=f.T; p,q,r=ix
     return np.concatenate([v,m]),np.concatenate([np.c_[A,p,r],np.c_[p,B,q],np.c_[r,q,C],np.c_[p,q,r]]).astype(np.int32)
 def qrot(q,v): t=2*np.cross(q[...,:3],v); return v+q[...,3:4]*t+np.cross(q[...,:3],t)
+def qmul(a,b): return np.r_[a[3]*b[:3]+b[3]*a[:3]+np.cross(a[:3],b[:3]),a[3]*b[3]-a[:3]@b[:3]]
 def move(F,v): return qrot(np.array(F['q'])[None],v-np.array(F['c']))+np.array(F['o'])
 def dense(x,c,quat=0):
     x=np.array(x,float)
@@ -57,6 +58,11 @@ class Scene:
         g=np.stack(np.meshgrid(*[np.arange(n)*h for n in S.gn],indexing='ij'),-1).reshape(-1,3)+S.go; out=np.empty_like(g)
         for a in range(0,len(g),20000): d=((g[a:a+20000,None]-nd[None])**2).sum(-1); w=np.exp(-(d-d.min(1,keepdims=True))/(2*.011**2)); out[a:a+20000]=w@tg
         S.fld=unit(out).astype(np.float32)
+    def mixed(S,x,i=-1):
+        """함께 일어난 회전(도). x가 글자면 견갑골 각도(up, tilt, irot), [부모, 틀]이면 그 뼈가 시작 자세에서 돈 총량"""
+        a,b=S.fr[0],S.fr[i]
+        if isinstance(x,str): return b['extra'][x]-a['extra'][x]
+        Q=lambda f,k: np.array(f['F'][k]['q']); inv=lambda q:q*[-1,-1,-1,1]; r=[qmul(inv(Q(f,x[0])),Q(f,x[1])) for f in (a,b)]; return float(np.degrees(2*np.arccos(min(1,abs(r[0]@r[1])))))
     def bone(S,b,i,raw=False): return move(S.fr[i]['F'][b['fr']],b['v0' if raw else 'v'])
     def muscle(S,m,k,i):
         st=S.fr[i]['st'][k]; p=np.concatenate([dense(s['p'],c) for s,c in zip(st,m['den'])]); q=np.concatenate([dense(s['q'],c,1) for s,c in zip(st,m['den'])]); o=np.zeros_like(m['v'])
@@ -97,6 +103,8 @@ def hud(S,im,i,j,tr,marks):
     LN([(52,60),(104,60)],(20,100,188),6); T(52,130,X['title'],50,'Bold'); d.text((53*q,176*q),X['latin'],font=ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf',34*q),fill=soft,anchor='ls')
     half=S.C['timeline']['frames']/2; ph=0 if i==0 else 2 if i==n else 1 if j<half else 3; T(52,262,X['part'],25,c=soft); T(51,314,X['phase'][ph],38,'Bold',blue); LN([(52,338),(322,338)],(204,215,223),2)
     a=S.fr[i]['angle']; am=S.fr[-1]['angle']; T(52,384,X['angle'],23); T(322,386,f"{abs(a):.0f}°",38,'Bold',a='rs'); LN([(53,412),(321,412)],(211,225,233),6); x=53+268*a/am; LN([(53,412),(x,412)],(18,99,179),6); dot(x,412,8,(18,99,179))
+    # 함께 일어난 회전: 숫자는 모형에서 잰 정점의 값
+    for r,l in enumerate(S.C.get('accompany',[])): T(52,447+r*24,' · '.join(f"{m['name']} 약 {abs(S.mixed(m['of'])):.0f}°" for m in l)+' 동반',18,'SemiBold',soft)
     # 가닥별 길이 변화
     ds=[s['d'] for st in S.fr[i]['st'] for s in st]; O=S.C['strands']; y=690+(8-len(O['order']))*25; T(52,y,X['chart'],24,'Bold'); y+=16; cx=212; sc=2.05
     LN([(cx,y),(cx,y+len(O['order'])*25+4)],(170,184,196),1.5)

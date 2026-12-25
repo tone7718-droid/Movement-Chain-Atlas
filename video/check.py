@@ -13,6 +13,9 @@ def obj(v,f): m=fcl.BVHModel(); m.beginModel(len(f),len(v)); m.addSubModel(v,f);
 def edges(f):
     e=np.sort(np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]),1); t=np.tile(np.arange(len(f)),3); o=np.lexsort(e.T); e,t=e[o],t[o]; s=(e[1:]==e[:-1]).all(1); return np.c_[t[:-1][s],t[1:][s]]
 def fn(v,f): return R.unit(np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]))
+def off(S,A,i):
+    """주된 축(axis) 둘레 회전을 뺀 나머지 회전(도)"""
+    c=np.array([-1,-1,-1,1]); r=[R.qmul(np.array(f['F'][A['in']]['q'])*c,np.array(f['F'][A['frame']]['q'])) for f in (S.fr[0],S.fr[i])]; q=R.qmul(r[1],r[0]*c); return float(np.degrees(2*np.arccos(min(1,np.hypot(q[:3]@R.unit(np.array(A['axis'],float)),q[3])))))
 G={}
 def one(i):
     S=G['S']; L=S.L; r={'pose':i,'angle_deg':S.fr[i]['angle']}; x=S.fr[i].get('extra')
@@ -46,6 +49,11 @@ def run(S,base):
         if k.startswith('겹침'): ck(f"{k}: 시작({s[k]['시작']})보다 깊어진 양",s[k]['최대']-s[k]['시작'],lim.get('bone_mm',.5))
         if ' 속 mm' in k: ck(k+': 시작보다 깊어진 양',s[k]['최대']-s[k]['시작'],lim.get('muscle_mm',2))
         if '새로 접힌' in k: ck(k,s[k]['최대'],lim.get('fold_pct',.1))
+    # 주된 움직임에 섞인 회전이 5도를 넘으면 화면(accompany)에 적혀 있어야 한다
+    A=S.C['angle']; shown=[m['of'] for l in S.C.get('accompany',[]) for m in l]; mix={}
+    if S.fr[0].get('extra'): mix={n:abs(S.mixed(k)) for k,n in (('up','견갑골 상방회전'),('tilt','견갑골 후방경사'),('irot','견갑골 내회전')) if k not in shown and not (k=='up' and A['type']=='elevation')}
+    if A['type']=='plane': mix['주된 관절의 축 밖 회전']=max(off(S,A,i) for i in range(len(S.fr)))
+    for n,v in mix.items(): ck(n+': 화면에 안 적은 섞인 회전 도',v,5)
     json.dump({'검사':res,'값':s},open(base+'-check.json','w'),ensure_ascii=False,indent=1)
     for r in res: print('맞음  ' if r['통과'] else '어긋남',r['항목'],r['값'],'/ 한계',r['한계'])
     return all(r['통과'] for r in res)
