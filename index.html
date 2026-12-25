@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>움직임 연결 도감 견본</title>
-<meta name="description" content="어깨, 어깨뼈, 팔꿈치를 움직이면 어느 근육이 길어지고 짧아지는지 3D 모형으로 보여 주는 개발 중인 견본.">
+<meta name="description" content="견관절 굴곡, 견갑골 후방경사, 팔꿈치 굽힘처럼 관절 움직임을 고르면 어느 근육이 얼마나 길어지고 짧아지는지 3D 모형으로 보여 주는 개발 중인 견본.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -29,8 +29,8 @@ h2{font-size:clamp(24px,2.5vw,38px);line-height:1.2;font-weight:750;letter-spaci
 .top p{margin:6px 0 0;color:var(--soft)}
 .key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin-top:8px}
 .key i{display:inline-block;width:13px;height:13px;border-radius:4px;margin-inline-end:6px;vertical-align:-1px}
-.views{position:absolute;inset:auto 16px 14px;display:flex;gap:6px;z-index:2}
-.views button{background:#0a1c1fcc;padding:6px 14px}
+.views{pointer-events:none;position:absolute;inset:auto 16px 14px;display:flex;gap:6px;z-index:2}
+.views button{pointer-events:auto;background:#0a1c1fcc;padding:6px 14px}
 .side{overflow-y:auto;padding:16px max(16px,1.4vw) 32px;background:var(--deep);display:flex;flex-direction:column;gap:18px}
 .side>*{flex:none}
 h3{font-size:17px;margin:0 0 8px;font-weight:700}
@@ -49,6 +49,15 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .tr{position:relative;height:16px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--line) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
 .tr i{position:absolute;top:2px;bottom:2px;border-radius:3px}
 .tr u{position:absolute;top:7px;height:2px;background:var(--ink);opacity:.75}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:12px}.seg button{border:0;border-radius:9px;min-height:44px;padding:6px 8px}
+.btns.two button{font-size:15px}
+.lay{color:var(--soft);margin:0}
+.sub{display:block;color:var(--soft);font-size:13px}
+.open{background:var(--bg);border-radius:12px;margin:2px 0 8px;padding:4px 14px 12px;display:grid;gap:8px}.open p{margin:0}
+.curve{width:100%;height:auto;display:block}.curve text{fill:var(--soft);font-size:12px}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-size:14px;margin:0 4px 6px 0}
+[aria-pressed=true] .sub{color:inherit;opacity:.8}
+.lh{display:flex;align-items:baseline;gap:8px;margin:14px 0 4px}.lh i{width:13px;height:13px;border-radius:4px;flex:none}
 .card{background:var(--bg);border-radius:14px;padding:14px 16px;display:grid;gap:8px}
 .card p{margin:0}.soft{color:var(--soft)}.sm{font-size:14px}
 .page{max-width:1160px;margin:0 auto;padding:clamp(24px,4vw,48px) max(16px,3vw) 64px}
@@ -83,24 +92,26 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
  <div class="stage" id="stage"><div class="top"><h2 id="head" aria-live="polite">어깨 모형을 불러오는 중이에요</h2><p id="sub"></p><div class="key"><span><i style="background:#2f9eff"></i>길어짐</span><span><i style="background:#ff6b29"></i>짧아짐</span><span><i style="background:#cc998a"></i>거의 그대로</span></div></div><div id="load"></div>
  <div class="views" id="views"></div></div>
  <div class="side">
-  <div><h3>예시 자세</h3><div class="btns" id="pre"></div></div>
+  <div><div class="seg" id="jo" role="group" aria-label="관절"></div><div class="btns" id="mv" role="group" aria-label="움직임"></div></div>
   <div class="ctl" id="ctl"></div>
-  <div class="card" id="card"></div>
-  <div><h3 id="listh">쉬는 자세와 비교한 근육 길이</h3><div id="list"></div><p class="soft sm">막대는 갈래 평균이고, 흰 선은 같은 근육 안에서 갈래마다 다른 범위예요. 3% 안쪽은 "거의 그대로"로 봐요.</p></div>
+  <div id="lists"></div>
+  <p class="soft sm">%는 움직임을 시작할 때와 비교한 길이예요. 막대는 갈래 평균, 흰 선은 갈래마다 다른 범위예요. 3% 안쪽은 "거의 그대로"로 봐요.</p>
   <p class="soft sm">개발 중인 견본이에요. 근육 살의 모양은 설명용이고, 숫자는 부착점 사이의 가장 짧은 길로 계산해요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
  </div>
 </section>
 <section id="check"><div class="page">
- <h2>세 예시 모두 근육이 길어져요. 다만 외회전의 몫은 이 모형으로 확인하지 못했어요</h2>
- <p>아래 숫자는 이 페이지가 지금 계산한 값이에요. 쉬는 자세에서의 길이를 0%로 봐요.</p>
- <div class="rows" id="ex"></div>
+ <h2 id="vh">움직임마다 주동근이 짧아지는지 봤어요</h2>
+ <p>어떤 움직임을 만드는 근육은 그 움직임에서 짧아져야 맞아요. 그래서 근육 작용 도감에 적힌 작용과 이 모형의 계산을 견주었어요. 숫자는 이 페이지가 지금 계산한 값이에요.</p>
+ <h3>물리치료사의 판정이 필요한 곳</h3><div class="rows" id="mis"></div>
+ <h3>반대 움직임인데 같은 쪽으로 변한 근육</h3><p class="soft">한쪽으로 움직일 때 길어지면 반대쪽에서는 대개 짧아져요. 아래 근육은 양쪽에서 같은 방향으로 나와서, 실제로 그런지 모형의 축이 틀린 건지 봐야 해요.</p><div class="rows" id="pair"></div>
+ <h3>움직임별 주동근 전체</h3><div class="rows" id="vt"></div>
  <h3>발표된 연구와 견주기</h3><p class="soft">PubMed에서 찾은 논문의 초록과 비교했어요. 전문은 읽지 못했어요.</p><div class="rows" id="lit"></div>
  <h3>이 숫자를 볼 때 알아 둘 점</h3>
  <div class="rows">
   <div class="row"><h4>길이는 힘이 아니에요</h4><p>길어지면서 힘을 쓰는 근육도 있어요. 이 화면은 어느 근육이 일하는지는 계산하지 않아요.</p></div>
   <div class="row"><h4>한 사람의 모형이에요</h4><p>뼈 모양과 부착점은 모형 하나의 값이에요. 퍼센트의 크기보다 방향과 순서를 보세요.</p></div>
   <div class="row"><h4>힘줄까지 합친 길이예요</h4><p>근육 살만의 늘어남은 더 클 수 있어요. 마디(근절) 길이나 당기는 느낌은 알 수 없어요.</p></div>
-  <div class="row"><h4>아직 약한 곳</h4><p>팔을 옆으로 120° 넘게 들고 돌릴 때 극상근·견갑하근·소원근 값이 튈 수 있어요. 몸통과 아래팔 돌림은 움직이지 않아요.</p></div>
+  <div class="row"><h4>아직 약한 곳</h4><p>팔꿈치를 80° 넘게 굽힐 때 삼두근 내측두·외측두 값이, 내회전에서 소원근 값이 각도에 따라 몇 % 튈 수 있어요. 팔을 옆으로 120° 넘게 드는 자세는 값이 흔들려서 뺐어요. 몸통과 아래팔 돌림은 움직이지 않아요.</p></div>
  </div><p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
 </div></section>
 <section id="chain"><div class="page">
@@ -112,25 +123,23 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
  <p>같은 사슬 안에서 한 곳에 힘을 주면 먼 곳이 더 뻣뻣해진다는 메타분석이 있어요. 힘주기는 확실성이 중간, 늘이기는 매우 낮음이에요(<a href="https://doi.org/10.1186/s40798-026-01030-z">Kretschmer 2026</a>). 외측 슬링(중둔근과 반대쪽 내전근)은 이번 검색에서 근거 논문을 찾지 못해 표에 넣지 않았어요.</p><p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
 </div></section>
 <section id="plan"><div class="page">
- <h2>계산은 이 저장소에서 하고, 근육 이름표는 근육 작용 도감에서 가져와요</h2>
- <p>도감은 GIF와 동영상만 약 180MB인 완성된 갤러리이고, 이 툴은 브라우저에서 바로 계산하는 프로그램이에요. 한곳에 두면 툴을 고칠 때마다 도감 사이트도 다시 배포돼요.</p>
- <h3>만드는 순서</h3><ol class="plan" id="pl"></ol>
+ <h2>관절 움직임을 하나씩 맞춰 가요</h2>
+ <p>근육이 아니라 움직임이 한 단위예요. 움직임 하나를 고르면 관련된 근육의 변화를 계산하고, 물리치료사가 판정하고, 틀린 곳을 고친 뒤 다음으로 넘어가요.</p>
+ <h3>움직임 진행표</h3><p class="soft" id="cnt"></p><div class="rows" id="pg"></div>
+ <h3>움직임 하나를 끝내는 순서</h3><ol class="plan" id="pl"></ol>
  <h3>근육 작용 도감과 이어 쓰기</h3><div class="rows" id="rp"></div>
  <h3>자료 구조</h3>
  <p>계산하는 값과 근거로 매기는 값을 파일부터 나눠요. 화면에서도 색 채움은 계산, 점선은 연결로 구분해요.</p>
-<pre>model/        3D 원본에서 뽑은 뼈, 근육 살, 부착점 (CC BY-SA 4.0)
-  muscles.json  { id: "triceps-brachii/long", atlas: "triceps-brachii",
-                  from: "scapula", to: "ulna", strands: [...], wraps: [...] }
-poses.json    { id: "overhead-elbow-flex", joints: { elev: 150, elbow: 120 },
-                ko: "팔을 들고 팔꿈치 굽히기" }
-length/       계산 결과. 사람이 고치지 않아요
-activation/   어느 근육이 힘을 쓰는지. 근전도 연구가 있을 때만, 출처와 함께
-links.json    { from: "latissimus-dorsi", to: "gluteus-maximus", side: "반대쪽",
-                structure: "강함", force: "중간", effect: "모름",
-                sources: ["10.1016/j.jbiomech.2012.11.044"], lay: "..." }
-checks/       방향 검사와 물리치료사 판정표</pre>
+<pre>model.json      3D 원본에서 뽑은 뼈, 근육, 계산용 가닥 (CC BY-SA 4.0)
+engine.js       자세 → 뼈 위치 → 근육 길이
+movements.js    { id: "shoulder-flexion", joint: "shoulder", ko: "굴곡",
+                  lay: "팔을 앞으로 들기", key: "glenohumeral/flexion",
+                  from: {}, to: { elev: 160 }, movers: ["delt_a", ...],
+                  state: "draft" }          움직임 하나가 한 줄
+content.js      문헌 비교와 먼 부위 연결의 근거 등급
+checks/         주동근 방향, 값이 튀는 곳, 반대 움직임 검사</pre>
 <p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
 
 </div></section>
-<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="view.js"></script><script src="content.js"></script><script src="app.js"></script>
+<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="movements.js"></script><script src="view.js"></script><script src="content.js"></script><script src="app.js"></script>
 </body></html>

@@ -12,9 +12,9 @@ const qft=(a,b)=>{const u=unit(a),v=unit(b),c=cross(u,v),d=dot(u,v);return d<-.9
 // 뼈 틀: {q,o,c} 점 p -> q*(p-c)+o
 const fr=(q,c,o)=>({q,c,o}), at=(F,p)=>add(qv(F.q,sub(p,F.c)),F.o);
 const ID=fr([0,0,0,1],[0,0,0],[0,0,0]), X=[1,0,0],Y=[0,1,0],Z=[0,0,1];
-const NEUTRAL={elev:0,plane:0,rot:0,elbow:0,tilt:0,up:0,prot:0,lift:0,follow:1};
-/* 팔을 올릴 때 어깨뼈가 함께 움직이는 양(옆으로 올릴 때는 위팔 가쪽돌림도 최대 45° 함께): 올림각 30°부터 전체의 1/3을 위쪽돌림으로, 끝에서 뒤쪽기울임 20°. 교과서 비율(2:1)을 단순화한 값. */
-function scapOf(p){let e=p.follow?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,t=-20*Math.max(0,(e-30)/140);if(p.follow&&p.elev<0)t+=-p.elev*.15;return{up:p.up+u,tilt:p.tilt*-1+t,prot:p.prot,lift:p.lift}}
+const NEUTRAL={elev:0,plane:0,rot:0,elbow:0,tilt:0,up:0,prot:0,lift:0,follow:1,fix:0};
+/* 팔을 올릴 때 어깨뼈가 함께 움직이는 양(옆으로 올릴 때는 위팔 가쪽돌림도 최대 45° 함께): fix=1이면 어깨뼈를 멈추고 위팔만 움직인다. 올림각 30°부터 전체의 1/3을 위쪽돌림으로, 끝에서 뒤쪽기울임 20°. 교과서 비율(2:1)을 단순화한 값. */
+function scapOf(p){const on=p.follow&&!p.fix;let e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,t=-20*Math.max(0,(e-30)/140);if(on&&p.elev<0)t+=-p.elev*.15;return{up:p.up+u,tilt:p.tilt*-1+t,prot:p.prot,lift:p.lift}}
 class Model{
  constructor(m){this.m=m;const J=this.J=m.J;this.upAxis=unit(sub(J.gh,J.elb));this.shaft=[add(J.gh,mul(this.upAxis,-.035)),add(J.elb,mul(this.upAxis,.03))];
   const T0=this.pose(NEUTRAL);
