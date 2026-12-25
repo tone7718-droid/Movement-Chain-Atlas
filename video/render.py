@@ -57,11 +57,18 @@ class Scene:
         cam=C['camera']; z=unit(np.array(cam['dir'],float)); x=unit(np.cross([0,0,1],z)); S.R=np.stack([x,np.cross(z,x),z]); S.field()
         # 덧그림(inset): 겉 근육을 걷어 낸 같은 자세. 시점은 같고 자리와 확대만 다르다
         x=C.get('inset'); S.cams=[C['camera']]+([{**C['camera'],**x['camera']}] if x else []); S.hide=[[],x['hide'] if x else []]
-        # 힘줄(tendon.mm): 근육마다 [이는곳, 닿는곳]의 길이(mm). 적지 않은 끝은 0이라 살로 바로 붙는다. 가닥 위의 비율 u로 바꿔 shade.c에 넘긴다
-        t=C.get('tendon',{}).get('mm',{}); assert set(t)<=set(S.pose['ids']),'힘줄 설정에 없는 근육'; S.ten=[S.tendon(i,*t.get(i,(0,0))) for i in S.pose['ids']]
-    def tendon(S,i,a,b):
-        R=[np.array(r) for r in S.pose['rest'][S.pose['ids'].index(i)]]; f=lambda r,x:float(np.interp(x/1000,np.r_[0,np.cumsum(np.linalg.norm(np.diff(r,axis=0),axis=1))],np.linspace(0,1,len(r))))
-        return [np.mean([f(r,a) for r in R]),np.mean([f(r[::-1],b) for r in R])]
+        # 힘줄(tendon.mm): 근육마다 [이는곳, 닿는곳]의 길이(mm). 적지 않은 끝은 0이라 살로 바로 붙는다
+        t=C.get('tendon',{}).get('mm',{}); assert set(t)<=set(S.pose['ids']),'힘줄 설정에 없는 근육'; S.ten=[t.get(i,(0,0)) for i in S.pose['ids']]
+    def tendon(S,k,i):
+        """프레임 i에서 힘줄 mm가 가닥마다 어느 비율(0~1)인지. 줄마다 가닥 하나, 열은 [이는곳, 닿는곳]"""
+        f=lambda r,x:np.interp(x/1000,np.r_[0,np.cumsum(np.linalg.norm(np.diff(r,axis=0),axis=1))],np.linspace(0,1,len(r)))
+        return np.array([[f(r,S.ten[k][0]),f(r[::-1],S.ten[k][1])] for r in (np.array(s['p']) for s in S.fr[i]['st'][k])])
+    def tendon_u(S,m,k,i):
+        """가닥이 짧아져도 힘줄이 정한 mm로 남게, 살의 u를 힘줄 경계에 맞춰 당긴다. shade.c에는 쉬는 자세의 비율만 넘긴다. 그림에만 쓴다"""
+        a,b=S.tendon(k,0).mean(0); A,B=(m['ws']@np.concatenate([S.tendon(q,i) for q in m['ks']])).T; u=m['u']; o=a+(u-A)*(1-a-b)/(1-A-B)
+        if a>0: o=np.where(u<A,u*a/np.maximum(A,1e-6),o)
+        if b>0: o=np.where(1-u<B,1-(1-u)*b/np.maximum(B,1e-6),o)
+        return o,(a,b)
     def field(S,h=.003):
         nd=np.concatenate([m['nd'] for m in S.mus]); tg=np.concatenate([np.gradient(m['nd'][m['sk']==j],axis=0) for m in S.mus for j in range(m['sk'].max()+1)]); tg=unit(tg)
         v=np.concatenate([m['v'] for m in S.mus]); S.go=(v.min(0)-.01).astype(np.float32); S.gn=(np.ceil((v.max(0)+.01-S.go)/h)+1).astype(np.int32); S.gh=h
@@ -122,7 +129,7 @@ class Scene:
         for b in S.bones: put(S.bone(b,i),b['f'],b['v'],np.zeros(len(b['v'])),np.tile(MOVE if b.get('moving') else BONE,(len(b['v']),1)),0)
         for k,m in enumerate(S.mus):
             if S.pose['ids'][k] in S.hide[view]: continue
-            r=sum(map(len,T)); assert S.L.shade_tendon_range(r,r+len(m['f']),*S.ten[k])==0; put(S.muscle(m,k,i),m['f'],m['v'],m['u'],cmap(S.strain(m,k,i),S.ck),1)
+            r=sum(map(len,T)); u,e=S.tendon_u(m,k,i); assert S.L.shade_tendon_range(r,r+len(m['f']),*e)==0; put(S.muscle(m,k,i),m['f'],m['v'],u,cmap(S.strain(m,k,i),S.ck),1)
         V=np.concatenate(V).astype(np.float32); T=np.concatenate(T).astype(np.int32); K=np.concatenate(K).astype(np.int32); im=np.empty((N,N,3),np.uint8); z=np.empty((N,N),np.float32); ids=np.empty((N,N),np.int32); c=S.cams[view]; fd=np.array([*c['fade_top'],*c['fade_bottom']],np.float32)
         S.L.draw(N,len(T),fp(V),ip(T),ip(K),fp(S.fld),ip(S.gn),fp(S.go),ctypes.c_float(S.gh),fp(fd),im.ctypes.data_as(ctypes.c_void_p),fp(z),ip(ids)); return im,z
     def track(S):
