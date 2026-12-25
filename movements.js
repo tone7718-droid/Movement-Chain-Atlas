@@ -8,7 +8,7 @@ const JOINTS=[['neck','경추','목',3],['trunk','체간','몸통',1],['hip','�
 ['shoulder','견관절','어깨',3],['scapula','견갑골','어깨뼈',3],['elbow','주관절','팔꿈치',3],['forearm','전완','아래팔',1],['wrist','손목관절','수관절',1]];
 // 처음 열 때 필요한 부위만 받는다. arm은 engine.js, 나머지는 chain.js로 계산한다
 const REGION={shoulder:'arm',scapula:'arm',elbow:'arm',hip:'leg',knee:'leg',ankle:'leg',forearm:'fore',wrist:'fore',neck:'spine',trunk:'spine'},FILES={arm:'model.json',leg:'regions/leg.json',fore:'regions/fore.json',spine:'regions/spine.json'};
-const NOTE={neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'후방경사는 빗장뼈를 멈추고 계산해요. 아래각이 갈비뼈를 파고들지 않도록 어깨뼈가 안쪽으로 9°쯤 함께 도는데, 사람을 잰 값보다 커요. 하부 승모근, 능형근, 견갑거근이 길어지는 것은 이 돌림 때문이에요. 전방경사에는 빗장뼈가 앞으로 가는 몫이 남아 있어서 방향만 보세요.'};
+const NOTE={neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'후방경사는 빗장뼈를 멈추고 계산해요. 아래각이 갈비뼈를 파고들지 않도록 어깨뼈가 안쪽으로 9°쯤 함께 도는데, 사람을 잰 값보다 커요. 하부 승모근, 능형근, 견갑거근이 길어지는 것은 이 돌림 때문이에요. 전방경사도 빗장뼈를 멈추고 계산해요. 10° 기울이면 어깨뼈가 갈비뼈에서 15mm쯤 뜨고, 소흉근은 1%만 짧아져요.'};
 const B=(id,joint,ko,lay,key,from,to,def,cam,movers,x={})=>({id,joint,ko,lay,key,from,to,def,cam,movers,state:'draft',...x});
 /* 다리·아래팔·척추. from에서 to까지 max도로 나눈다. aux: 함께 정하는 다른 관절의 자세(두 관절 근육 때문에 필요). 첫 값이 기본.
    movers에서 뺀 것: 도감에서 굽힌 자세의 작용이거나 다른 섬유(앞·뒤, 위·아래)의 작용인 근육. */
@@ -76,6 +76,7 @@ const WHY={
 'shoulder-extension/tri_o':'중립에서 뒤로 40°까지만 재서 변화가 작아요. 앞으로 든 팔을 되돌리는 동안에는 더 짧아져요.',
 'shoulder-internal-rotation/lat':'닿는곳을 고친 뒤 모든 갈래가 짧아지는 쪽으로 맞았어요. 약 5mm 짧아지지만 근육이 30cm쯤으로 길어서 %로는 작게 나와요.',
 'scapula-depression/trap_l':'등뼈 아래쪽에서 온 네 갈래는 짧아지고, 가장 위 갈래(등뼈 4번 근처)는 옆으로 지나서 길어져요.',
+'scapula-anterior-tilt/pmin':'방향은 맞지만 변화가 아주 작아요. 빗장뼈가 멈춘 채 봉우리를 축으로 돌면 소흉근이 닿는 부리돌기가 조금만 움직여요. 빗장뼈가 함께 앞으로 가면 더 짧아져요.',
 'scapula-upward-rotation/trap_l':'아래쪽 세 갈래는 짧아지고 위쪽 두 갈래는 길어져요. 닿는곳이 어깨뼈 회전축 가까이 있어서 축 위치에 민감해요.',
 'hip-extension/sm':'짧아지지만 신전 각도가 20°로 작아 기준에 조금 못 미쳐요.',
 'hip-extension/gmax_u':'위쪽 갈래는 옆으로 눕다시피 지나서, 뒤로 뻗는 것보다 벌리고 바깥으로 돌리는 데 더 많이 짧아져요.',
