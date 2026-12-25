@@ -148,7 +148,7 @@ def kneeaxis(kn):
     m=np.mean(r,0); print('무릎 축 옮김 mm',(m*1000).round(1)); return kn+[0,m[0],m[1]]
 def leg():
     hp,kn0,an,stj=J['hip.r'],J['kn.r'],J['an.r'],J['st.r']; kn=kneeaxis(kn0); out=dict(mus=[],bone=[])
-    out['fr']=[dict(id='P',par=None,c=r5(hp),ops=[]),dict(id='F',par='P',c=r5(hp),ops=[R('hadd',1,Z,hp),R('abd',1,Y,hp),R('hip',-1,X,hp),R('irot',1,hp-kn0,hp)]),
+    out['fr']=[dict(id='P',par=None,c=r5(hp),ops=[]),dict(id='F',par='P',c=r5(hp),ops=[R('hip',-1,X,hp),R('hadd',1,Z,hp),R('abd',1,Y,hp),R('irot',1,hp-kn0,hp)]),
      dict(id='T',par='F',c=r5(kn),ops=[R('knee',1,X,kn),R('tirot',1,Z,kn)]),dict(id='K',par='F',c=r5(kn),ops=[R('knee',.62,X,kn),['t','knee',60,[0,.011,0]]]),
      dict(id='A',par='T',c=r5(an),ops=[R('ank',-1,X,an)]),dict(id='O',par='A',c=r5(stj),ops=[R('inv',1,[.25,-.72,.65],stj)])]
     par=dict(P=None,F='P',T='F',A='T',O='A'); cen=dict(F=hp,T=kn,A=an,O=stj)

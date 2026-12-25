@@ -16,7 +16,7 @@ const NEUTRAL={elev:0,plane:0,rot:0,elbow:0,tilt:0,up:0,prot:0,lift:0,follow:1,f
 /* 팔을 올릴 때 어깨뼈가 함께 움직이는 양(옆으로 올릴 때는 위팔 가쪽돌림도 최대 45° 함께): fix=1이면 어깨뼈를 멈추고 위팔만 움직인다. 올림각 30°부터 위쪽돌림이 는다.
    뒤쪽기울임과 빗장뼈의 뒤·위 움직임은 따로 더하지 않는다. 위쪽돌림 표(scap.g)가 갈비뼈에 맞춰져 있어서 저절로 따라 나온다.
    든 팔을 옆으로 벌리면 어깨뼈가 뒤로 모인다(방향은 알려져 있고, 90°에서 8이라는 크기는 가정). 팔을 뒤로 뻗을 때는 앞으로 기울며 뒤로 모인다(40°에서 6씩, 가정). */
-function scapOf(p){const on=p.follow&&!p.fix,e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,r=on?-8*Math.min(1,e/90)*Math.max(0,Math.min(1.25,p.plane/90))+Math.min(0,p.elev)*.15:0;return{up:p.up+u,tilt:-p.tilt+(on&&p.elev<0?-p.elev*.15:0),prot:p.prot+r,lift:p.lift}}
+function scapOf(p){const on=p.follow&&!p.fix,e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,r=on?-8*Math.min(1,e/90)*Math.max(0,Math.min(1.25,(p.hz!==undefined?p.hz:p.plane)/90))+Math.min(0,p.elev)*.15:0;return{up:p.up+u,tilt:-p.tilt+(on&&p.elev<0?-p.elev*.15:0),prot:p.prot+r,lift:p.lift}}
 class Model{
  constructor(m){this.m=m;const J=this.J=m.J;this.upAxis=unit(sub(J.gh,J.elb));this.shaft=m.shaft||[add(J.gh,mul(this.upAxis,-.035)),add(J.elb,mul(this.upAxis,.03))];
   const T0=this.pose(NEUTRAL);
@@ -33,8 +33,9 @@ class Model{
   const t=this.tilt(s.tilt),S=fr(qm(g.q,t.q),J.scc,add(g.m,qv(g.q,sub(t.m,J.scc))));
   const a0=sub(J.ac,J.sc),a1=sub(at(S,J.ac),J.sc),C=fr(qft(a0,a1),J.sc,J.sc);
   // 위팔: 가슴우리를 기준으로 한 방향. plane 0=앞(굽힘) 90=옆(벌림), rot +는 가쪽돌림
+  // hz(수평외전·수평내전): 앞으로 든 팔을 몸의 세로축으로만 돌린 각도. plane으로 하면 위팔 돌림이 함께 섞인다(90°에서 약 75°). 이때는 자동 가쪽돌림도 넣지 않는다
   const pl=p.plane*D2,axis=[-Math.cos(pl),Math.sin(pl),0];
-  const H0=qax(axis,p.elev),er=p.rot+(p.follow?45*Math.max(0,Math.min(1,(p.elev-60)/90))*Math.max(0,Math.min(1,p.plane/90)):0),Hq=qm(H0,qax(this.upAxis,-er)),H=fr(Hq,J.gh,at(S,J.gh));
+  const hz=p.hz!==undefined,H0=hz?qm(qax(Z,-p.hz),qax([-1,0,0],p.elev)):qax(axis,p.elev),er=p.rot+(p.follow&&!hz?45*Math.max(0,Math.min(1,(p.elev-60)/90))*Math.max(0,Math.min(1,p.plane/90)):0),Hq=qm(H0,qax(this.upAxis,-er)),H=fr(Hq,J.gh,at(S,J.gh));
   const Uq=qm(Hq,qax(X,-p.elbow)),U=fr(Uq,J.elb,at(H,J.elb));
   return{T:ID,C,S,H,U,s,H0,p}}
  obst(k,F,n){const J=this.J;
