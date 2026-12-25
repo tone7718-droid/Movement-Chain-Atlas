@@ -73,6 +73,8 @@ def limb(p,chain,cen,modes):
             t=sg((d-lo)/(hi-lo)); prev=lo+(hi-lo)*.5
         elif m[0]=='D':  # 관절 위 m[1]부터 아래 m[2]까지는 곧은 줄(굽힐 때 활시위처럼 당겨지는 힘줄)
             i=int(np.argmin(np.linalg.norm(p-c,axis=1)+(d<prev)*9)); lo,hi=max(prev,d[i]-m[1]),min(d[-1],d[i]+m[2]); t=(d>(lo+hi)/2)*1.; keep&=~((d>lo+1e-6)&(d<hi-1e-6)); prev=hi
+        elif m[0]=='X':  # x가 m[1]보다 안쪽이면 앞 뼈, m[2]보다 바깥이면 뒤 뼈, 사이는 곧은 줄 (큰볼기근: 궁둥뼈 바깥 가장자리와 큰돌기 사이)
+            i0=max(1,int(np.argmax(p[:,0]<m[1]))-1); i1=int(np.argmax(p[:,0]<m[2])); i1=i1 if i1>i0 else len(p)-1; t=(np.arange(len(p))>(i0+i1)/2)*1.; g=np.arange(len(p)); keep&=~((g>i0)&(g<i1)); prev=d[i1]
         elif m[0]=='T':  # 다음 관절(손목)에 닿기 전에 끝낸다
             e=m[2]
             if k+2<len(chain): e=min(e,(d[int(np.argmin(np.linalg.norm(p-cen[chain[k+2]],axis=1)))]-.03)/d[-1])
@@ -96,21 +98,37 @@ def bones(out,fr,ns,n):
     ns=[x for x in ns if x in o]; v,f=merge(ns); V,F=decim(v,f,n); out['bone'].append(dict(fr=fr,mesh=pack(V,F)))
 gb=lambda *g:[b for x in g for b in B.bones.get(x,[])]
 R=lambda key,sc,ax,c:['r',key,sc,r5(np.asarray(ax)/np.linalg.norm(ax)),r5(c)]
-def muscle(out,id,aid,ko,old,st,v,f,n): V,F=decim(v,f,n); out['mus'].append(dict(id=id,atlas=aid,ko=ko,old=old,obs={},st=st,mesh=pack(V,F)))
+def muscle(out,id,aid,ko,old,st,v,f,n): V,F=decim(v,f,n); out['mus'].append(dict(id=id,atlas=aid,ko=ko,old=old,obs={},**({'soft':1} if id[:4] in('gmax','gmed','gmin') else {}),st=st,mesh=pack(V,F)))
 def get(aid,mesh=None):
     m=TB[aid]; ns=[x+'.r' if x+'.r' in o else x for x in (mesh or m['mesh'])]; ns=[x for x in ns if x in o]; assert ns,(aid,m['mesh']); return m,*merge(ns)
 def save(name,out):
     fn=f'{name}.json'; json.dump(out,open(fn,'w'),separators=(',',':'),ensure_ascii=False); print(name,len(out['mus']),'근육',round(os.path.getsize(fn)/1e6,2),'MB')
+def patch(n,ax=1):
+    """부착 부위 메시(.or 이는곳, .er 닿는곳). 없으면 근육 메시에서 뼈에 3mm 안쪽으로 닿은 점"""
+    return o[n]['v'].astype(float)
+def touch(mus,bone,d=.003): v=o[mus]['v'].astype(float); return v[cKDTree(o[bone]['v']).query(v)[0]<d]
+def fan(og,ig,q,qi=None):
+    """부채꼴 근육: 이는곳을 앞(-y)에서 뒤(+y)로 나눈 구간의 가운데와, 닿는곳을 같은 순서로 나눈 구간의 가운데를 잇는다"""
+    out=[]; oy,iy=og[:,1],ig[:,1]
+    for (a,b),(c,d) in zip(q,qi or q):
+        A=og[(oy>=np.quantile(oy,a))&(oy<=np.quantile(oy,b))].mean(0); C=ig[(iy>=np.quantile(iy,c))&(iy<=np.quantile(iy,d))].mean(0); out.append((A,C))
+    return out
 def make(out,L,fmap,par,cen):
     def path(a,b):
         up=lambda k:[k]+(up(par[k]) if par[k] else []); A,B_=up(a),up(b); c=next(x for x in A if x in B_); return A[:A.index(c)+1]+B_[:B_.index(c)][::-1]
     for id,aid,ko,old,K,modes,opt in L:
         m,v,f=get(aid,opt.get('mesh')); og=[g for g in (opt.get('o') or m['o']) if g in B.bones]; ig=[g for g in (opt.get('i') or m['i']) if g in B.bones]; st=[]
-        for p,a,b in strands(v,f,og,ig,K,**{k:opt[k] for k in('qt','fo','fi') if k in opt}):
+        for x in opt.get('fan',[]):  # 부착점을 직접 정한 곧은 가닥
+            P0=res(np.array(x),40); ch=path('P','F'); s,keep=limb(P0,ch,cen,{'PF':('L',0,1)}); st.append(strand(P0,ch,s,keep))
+        # brim: 엉덩두덩융기를 넘은 뒤로는 골반에 묶인 마디를 두지 않는다
+        for n,(p,a,b) in enumerate([] if 'fan' in opt else strands(v,f,og,ig,K,**{k:opt[k] for k in('qt','fo','fi') if k in opt})):
+            if 'start' in opt: p=np.r_[[opt['start'][n]],p[1:]]  # 이는곳을 부착 부위 메시로 바로잡는다
             if 'tail' in opt: p=smooth(res(np.r_[p,[opt['tail']]],40),2)
             ch=path(fmap(a),opt.get('end') or fmap(b))
             while ch[-1][0] in 'MD' and ch[-1][1:].isdigit() and p[-1][2]>cen[ch[-1]][2]-.002: ch=ch[:-1]
-            s,keep=limb(p,ch,cen,{**{'PF':('L',0,1)},**modes}); st.append(strand(p,ch,s,keep))
+            s,keep=limb(p,ch,cen,{**{'PF':('L',0,1)},**modes})
+            if 'brim' in opt: keep&=~((s<.5)&(p[:,2]<opt['brim'])); keep[0]=True
+            st.append(strand(p,ch,s,keep))
         if not ko: ko,old=m['ko'],m['old']
         print(' ',id,old,'가닥',len(st),{'>'.join(x['ch']) for x in st},'cm',[round(sum(np.linalg.norm(np.diff(np.array(x['k'])[:,1:],axis=0),axis=1))*100) for x in st]); muscle(out,id,aid,ko,old,st,v,f,opt.get('tri',700))
 # ───────── 다리 ─────────
@@ -122,11 +140,13 @@ def leg():
     par=dict(P=None,F='P',T='F',A='T',O='A'); cen=dict(F=hp,T=kn,A=an,O=stj)
     fmap=lambda g:'P' if g=='pelvis' or g in SPINE else {'fem':'F','tib':'T','pat':'T','tal':'A'}.get(g[:3],'O')
     ti=o['Tibia.r']['v']; tub=ti[(ti[:,2]>kn[2]-.075)&(ti[:,2]<kn[2]-.045)]; tub=tub[tub[:,1].argmin()].astype(float)
+    cut=lambda n,qs:(lambda v:[v[(v[:,1]>=np.quantile(v[:,1],a))&(v[:,1]<=np.quantile(v[:,1],b))].mean(0) for a,b in qs])(patch(n))
     q={'FT':('A',.055)}; h={'PF':('L',0,.72),'FT':('A',.045)}; ak={'TA':('A',.035),'AO':('A',.03)}; ham=lambda b:{'PF':('L',0,b),'FT':('D',.10,9)}
-    L=[('iliacus','iliacus','','',3,{'PF':('L',.62,1)},{}),('psoas','psoas-major','','',4,{'PF':('L',.72,1)},{}),
-    ('rf','rectus-femoris','','',2,{'PF':('L',0,.4),**q},dict(tail=tub,end='T')),('sart','sartorius','','',1,{'PF':('L',0,.35),'FT':('D',.10,9)},{}),('tfl','tensor-fasciae-latae','','',2,{'PF':('L',0,.45),'FT':('D',.02,9)},dict(i=['tib.r'],fo='v[:,2]>.85')),
-    ('gmax_u','gluteus-maximus','큰볼기근 위섬유','대둔근 상부',4,{'PF':('A',.05)},dict(half='up')),('gmax_l','gluteus-maximus','큰볼기근 아래섬유','대둔근 하부',4,{'PF':('A',.05)},dict(half='lo')),
-    ('gmed_a','gluteus-medius','중간볼기근 앞섬유','중둔근 전방섬유',3,{},dict(half='an')),('gmed_p','gluteus-medius','중간볼기근 뒤섬유','중둔근 후방섬유',3,{},dict(half='po')),('gmin','gluteus-minimus','','',3,{},{}),
+    L=[('iliacus','iliacus','','',3,{'PF':('L',.62,1)},dict(brim=.868)),('psoas','psoas-major','','',4,{'PF':('L',.72,1)},dict(brim=.868)),
+    ('rf','rectus-femoris','','',2,{'PF':('L',0,.4),**q},dict(tail=tub,end='T',start=cut('Rectus femoris muscle.or',[(0,.3),(.2,.5)]))),('sart','sartorius','','',1,{'PF':('L',0,.35),'FT':('D',.10,9)},{}),('tfl','tensor-fasciae-latae','','',2,{'PF':('L',0,.45),'FT':('D',.02,9)},dict(i=['tib.r'],start=cut('Tensor fasciae latae.or',[(0,.5),(.5,1)]))),
+    ('gmax_u','gluteus-maximus','큰볼기근 위섬유','대둔근 상부',5,{'PF':('X',-.075,-.112)},dict(half='up')),('gmax_l','gluteus-maximus','큰볼기근 아래섬유','대둔근 하부',5,{'PF':('X',-.075,-.112)},dict(half='lo')),
+    *[(f'gmed_{k}','gluteus-medius',f'중간볼기근 {w1}',f'중둔근 {w2}',2,{},dict(part=(q0,q1),fan=fan(patch('Gluteus medius muscle.or'),patch('Gluteus medius muscle.er'),[(q0,(q0+q1)/2),((q0+q1)/2,q1)]))) for k,w1,w2,q0,q1 in(('a','앞섬유','전방섬유',0,1/3),('m','가운데섬유','중간섬유',1/3,2/3),('p','뒤섬유','후방섬유',2/3,1))],
+    *[(f'gmin_{k}','gluteus-minimus',f'작은볼기근 {w1}',f'소둔근 {w2}',2,{},dict(part=(q0,q1),fan=fan(patch('Gluteus minimus muscle.or'),touch('Gluteus minimus muscle.r','Femur.r'),[(q0,(q0+q1)/2),((q0+q1)/2,q1)]))) for k,w1,w2,q0,q1 in(('a','앞섬유','전방섬유',0,.5),('p','뒤섬유','후방섬유',.5,1))],
     ('piri','piriformis','','',2,{},{}),('obint','obturator-internus','','',2,{'PF':('L',.5,1)},{}),('obext','obturator-externus','','',2,{'PF':('L',.45,1)},{}),('qf','quadratus-femoris','','',2,{},{}),
     ('pect','pectineus','','',2,{},{}),('addl','adductor-longus','','',2,{},{}),('addb','adductor-brevis','','',2,{},{}),
     ('addm','adductor-magnus','큰모음근 모음근부분','대내전근 내전근부',3,{},dict(mesh=['Adductor magnus'],fo='v[:,1]<np.quantile(v[po,1],.6)',fi='v[:,2]>.6')),('addh','adductor-magnus','큰모음근 궁둥관절융기부분','대내전근 햄스트링부',2,{},dict(mesh=['Adductor magnus'],fo='v[:,1]>=np.quantile(v[po,1],.6)',fi='v[:,2]<.56')),
@@ -144,6 +164,13 @@ def split(out,L,fmap,par,cen):
     # 한 메시를 두 부분으로 나누는 근육(위·아래, 앞·뒤)은 메시 면을 나눈다
     A=[]
     for x in L:
+        q=x[6].get('part')
+        if q:  # 살은 가장 가까운 가닥이 속한 부분으로 나눈다
+            m,v,f=get(x[1]); c=v[f].mean(1); sib=[y[6]['fan'] for y in L if y[1]==x[1]]; me=[y[0] for y in L if y[1]==x[1]].index(x[0])
+            D=np.stack([cKDTree(np.concatenate([np.linspace(a,b,40) for a,b in F])).query(c)[0] for F in sib],1); lab=D.argmin(1)
+            adj=[np.where((np.isin(f,t)).sum(1)>=2)[0] for t in f]
+            for _ in range(6): lab=np.array([np.bincount(lab[a]).argmax() for a in adj])  # 들쭉날쭉한 경계를 고르게
+            f=f[lab==me]; u,ix=np.unique(f,return_inverse=True); n=f'part_{x[0]}'; o[n]=dict(v=v[u],f=ix.reshape(-1,3).astype(np.int32),s=4); x=(*x[:6],{**x[6],'mesh':[n]})
         h=x[6].get('half')
         if h:
             m,v,f=get(x[1]); c=v[f].mean(1); w=-(c[:,2]+.35*np.abs(c[:,0])) if h in('up','lo') else c[:,1]; q=np.median(w); k=w<=q if h in('up','an') else w>q; f=f[k]; u,ix=np.unique(f,return_inverse=True); n=f'half_{x[0]}'; o[n]=dict(v=v[u],f=ix.reshape(-1,3).astype(np.int32),s=4); x=(*x[:6],{**x[6],'mesh':[n]})

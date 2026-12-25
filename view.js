@@ -19,14 +19,15 @@ class View{
   this.mus=model.m.mus.map((mu,mi)=>{const u=unpack(mu.mesh),g=new T.BufferGeometry(),n=u.p.length/3;g.setAttribute('position',new T.BufferAttribute(new Float32Array(u.p),3));g.setIndex(new T.BufferAttribute(u.f,1));g.computeVertexNormals();
    const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.7,side:T.DoubleSide}),o=new T.Mesh(g,mat);o.frustumCulled=false;o.userData.i=mi;this.root.add(o);
    // 꼭짓점마다 가장 가까운 가닥 마디 4개
-   const nodes=[];mu.st.forEach((s,k)=>s.rest.forEach((p,i)=>nodes.push({k,i,p})));const ix=new Uint16Array(n*4),w=new Float32Array(n*4);
-   for(let v=0;v<n;v++){const p=[u.p[v*3],u.p[v*3+1],u.p[v*3+2]],best=[];for(let j=0;j<nodes.length;j++){const q=nodes[j].p,d=(q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2;if(best.length<4||d<best[3][0]){best.push([d,j]);best.sort((a,b)=>a[0]-b[0]);if(best.length>4)best.pop()}}
-    let W=0;best.forEach((b,j)=>{const x=1/(b[0]+2e-5);w[v*4+j]=x;ix[v*4+j]=b[1];W+=x});for(let j=0;j<4;j++)w[v*4+j]/=W}
+   const nodes=[];mu.st.forEach((s,k)=>s.rest.forEach((p,i)=>nodes.push({k,i,p})));// 부채꼴 근육(big)은 더 많은 마디를 부드럽게 섞는다
+   const big=mu.soft,K=big?10:4,eps=big?3e-4:2e-5,ix=new Uint16Array(n*K),w=new Float32Array(n*K);
+   for(let v=0;v<n;v++){const p=[u.p[v*3],u.p[v*3+1],u.p[v*3+2]],best=[];for(let j=0;j<nodes.length;j++){const q=nodes[j].p,d=(q[0]-p[0])**2+(q[1]-p[1])**2+(q[2]-p[2])**2;if(best.length<K||d<best[K-1][0]){best.push([d,j]);best.sort((a,b)=>a[0]-b[0]);if(best.length>K)best.pop()}}
+    let W=0;best.forEach((b,j)=>{const x=1/(b[0]+eps);w[v*K+j]=x;ix[v*K+j]=b[1];W+=x});for(let j=0;j<K;j++)w[v*K+j]/=W}
    mu.st.forEach(s=>s.tan=s.rest.map((_,i)=>tan(s.rest,i)));
    const lg=new T.BufferGeometry();lg.setAttribute('position',new T.BufferAttribute(new Float32Array(mu.st.reduce((a,s)=>a+s.rest.length-1,0)*6),3));const ln=new T.LineSegments(lg,new T.LineBasicMaterial({color:0xffc933,depthTest:false}));ln.renderOrder=5;ln.frustumCulled=false;ln.visible=false;this.root.add(ln);
    // 살이 갈비뼈를 뚫지 않게 하는 바깥 경계(그림에만 쓰고 길이 계산에는 쓰지 않는다)
    let cap=null;if(mu.obs.T){const o=model.m.tho;cap=new Float32Array(n);for(let v=0;v<n;v++)cap[v]=Math.min(1.2,Math.hypot((u.p[v*3]-o.c[0])/o.r[0],(u.p[v*3+1]-o.c[1])/o.r[1],(u.p[v*3+2]-o.c[2])/o.r[2]))}
-   return{cap,mu,o,g,rest:u.p,nodes,ix,w,n,ln}});
+   return{K,cap,mu,o,g,rest:u.p,nodes,ix,w,n,ln}});
   this.sets.set(model,{root:this.root,bones:this.bones,mus:this.mus})}
  size(){const w=this.el.clientWidth||1,h=this.el.clientHeight||1;this.R.setSize(w,h,false);this.cam.aspect=w/h;if(w>620)this.cam.setViewOffset(w,h,-w*.05,-h*.03,w,h);else this.cam.setViewOffset(w,h,0,-h*.06,w,h);this.cam.updateProjectionMatrix();this.draw()}
  drag(){const c=this.R.domElement;let p=null,mv=0;c.style.touchAction='pan-y';
@@ -39,9 +40,9 @@ class View{
  update(F,res,focus,flat=3){this.focus=focus;this.lift=this.vw?0:Math.max(0,Math.min(1,(F.U.o[2]-1.1)/.5));
   this.bones.forEach(b=>{const f=F[b.fr],q=f.q,m=new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion(q[0],q[1],q[2],q[3])),t=at(f,[0,0,0]);m.setPosition(t[0],t[1],t[2]);b.o.matrix.copy(m)});
   this.mus.forEach((m,i)=>{const r=res[i],Q=[],P=[];
-   m.mu.st.forEach((s,k)=>{const p=r.st[k].p,qs=r.st[k].q;if(qs){for(let j=0;j<p.length;j++){Q.push(qm(qft(qv(qs[j],s.tan[j]),tan(p,j)),qs[j]));P.push(p[j])}return}const qa=F[s.a].q,qb=F[s.b].q,n=p.length;for(let j=0;j<n;j++){const t=tan(p,j),u=j/(n-1),A=qm(qft(qv(qa,s.tan[j]),t),qa),B=qm(qft(qv(qb,s.tan[j]),t),qb);Q.push(qmix(A,B,u));P.push(p[j])}});
-   const a=m.g.attributes.position.array,R=m.rest;
-   for(let v=0;v<m.n;v++){let x=0,y=0,z=0;for(let j=0;j<4;j++){const k=m.ix[v*4+j],w=m.w[v*4+j],q=Q[k],c=m.nodes[k].p,o=P[k],vx=R[v*3]-c[0],vy=R[v*3+1]-c[1],vz=R[v*3+2]-c[2];
+   m.mu.st.forEach((s,k)=>{const p=r.st[k].p,qs=r.st[k].q;if(qs){const n=p.length;for(let j=0;j<n;j++){const e=Math.min(1,Math.min(j,n-1-j)/3),t=qft(qv(qs[j],s.tan[j]),tan(p,j));Q.push(qm(qmix([0,0,0,1],t,e),qs[j]));P.push(p[j])}return}const qa=F[s.a].q,qb=F[s.b].q,n=p.length;for(let j=0;j<n;j++){const t=tan(p,j),u=j/(n-1),A=qm(qft(qv(qa,s.tan[j]),t),qa),B=qm(qft(qv(qb,s.tan[j]),t),qb);Q.push(qmix(A,B,u));P.push(p[j])}});
+   const a=m.g.attributes.position.array,R=m.rest,K=m.K;
+   for(let v=0;v<m.n;v++){let x=0,y=0,z=0;for(let j=0;j<K;j++){const k=m.ix[v*K+j],w=m.w[v*K+j],q=Q[k],c=m.nodes[k].p,o=P[k],vx=R[v*3]-c[0],vy=R[v*3+1]-c[1],vz=R[v*3+2]-c[2];
      const tx=2*(q[1]*vz-q[2]*vy),ty=2*(q[2]*vx-q[0]*vz),tz=2*(q[0]*vy-q[1]*vx);
      x+=w*(o[0]+vx+q[3]*tx+q[1]*tz-q[2]*ty);y+=w*(o[1]+vy+q[3]*ty+q[2]*tx-q[0]*tz);z+=w*(o[2]+vz+q[3]*tz+q[0]*ty-q[1]*tx)}
     if(m.cap){const o=this.M.m.tho,X=(x-o.c[0])/o.r[0],Y=(y-o.c[1])/o.r[1],Z=(z-o.c[2])/o.r[2],d=Math.hypot(X,Y,Z),c=m.cap[v];if(d<c){const k=c/(d||1);x=o.c[0]+X*k*o.r[0];y=o.c[1]+Y*k*o.r[1];z=o.c[2]+Z*k*o.r[2]}}

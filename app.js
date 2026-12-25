@@ -60,7 +60,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.az){V&&V.look(+d.az)}
  else if(d.u&&M){focus=focus===d.u?null:d.u;render()}});
 // 글 화면
-const G={강함:0,같음:0,맞음:0,'대체로 같음':1,'굴곡은 맞음, 외회전은 확인 못 함':1,중간:1,일부:1,엇갈림:1,'갈래마다 다름':1,'변화 작음':1,'길어짐':2,'짧아짐':0,'계산됨, 판정 전':1,'판정 완료':0,'예정':3,당장만:1,약함:2,다름:2,없음:2,모름:3,'해당 없음':3},gc=x=>`<span class="g${G[x]??3}">${x}</span>`;
+const G={강함:0,같음:0,맞음:0,'대체로 같음':1,'방향은 같음, 크기는 작음':1,'굴곡은 맞음, 외회전은 확인 못 함':1,중간:1,일부:1,엇갈림:1,'갈래마다 다름':1,'변화 작음':1,'길어짐':2,'짧아짐':0,'계산됨, 판정 전':1,'판정 완료':0,'예정':3,당장만:1,약함:2,다름:2,없음:2,모름:3,'해당 없음':3},gc=x=>`<span class="g${G[x]??3}">${x}</span>`;
 $('ch').innerHTML=C.chain.map(c=>`<div class="row"><div><h4>${c.n}</h4><p class="soft">${c.m}</p><p class="soft sm">${c.k}</p><dl class="gr"><dt>이어져 있나</dt><dd>${gc(c.g[0])}</dd><dt>힘이 전해지나</dt><dd>${gc(c.g[1])}</dd><dt>치료·운동 효과</dt><dd>${gc(c.g[2])}</dd></dl></div><div><p class="say">"${c.lay}"</p><p>${c.pro}</p><p class="sm">${c.r.map(r=>`<a href="${href(r[1])}">${r[0]}</a>`).join(', ')}</p></div></div>`).join('');
 $('lit').innerHTML=C.lit.map(l=>`<div class="row"><div><h4>${l[0]}</h4><p style="font-weight:700">${gc(l[1])}</p></div><p>${l[2]} <a href="${href(l[4])}">${l[3]}</a></p></div>`).join('');
 $('pl').innerHTML=C.plan.map(p=>`<li><b>${p[0]}</b><p>${p[1]} <span class="soft">${p[2]}</span></p></li>`).join('');
