@@ -1,0 +1,51 @@
+"""render.py가 만든 모든 프레임의 자세를 검사한다: 관절 간격, 뼈끼리 겹침, 근육이 뼈를 뚫는 곳, 근육 주름, 튐, 각도와 가닥 길이.
+결과는 <이름>-check.csv(자세마다 한 줄)와 <이름>-check.json(요약)."""
+import csv,json,ctypes,itertools
+import numpy as np, fcl, multiprocessing as mp
+from scipy.spatial import cKDTree
+import render as R
+def inside(L,p,v,f,near=.02):
+    """표면 안에 든 점의 깊이(mm). 바깥이면 0. 속이 빈 채 열린 곳이 몇 군데 있어 감은 수로 판정한다"""
+    out=np.zeros(len(p)); d,_=cKDTree(v).query(p,distance_upper_bound=near); k=np.where(np.isfinite(d))[0]
+    if len(k)==0: return out
+    q=p[k].astype(np.float32).copy(); V=v.astype(np.float32).copy(); w=np.empty(len(k),np.float32); L.winding(len(k),R.fp(q),len(f),R.fp(V),R.ip(f),R.fp(w)); out[k]=np.where(np.abs(w)>.5,d[k]*1000,0); return out
+def obj(v,f): m=fcl.BVHModel(); m.beginModel(len(f),len(v)); m.addSubModel(v,f); m.endModel(); return fcl.CollisionObject(m)
+def edges(f):
+    e=np.sort(np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]),1); t=np.tile(np.arange(len(f)),3); o=np.lexsort(e.T); e,t=e[o],t[o]; s=(e[1:]==e[:-1]).all(1); return np.c_[t[:-1][s],t[1:][s]]
+def fn(v,f): return R.unit(np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]))
+G={}
+def one(i):
+    S=G['S']; L=S.L; r={'pose':i,'angle_deg':S.fr[i]['angle']}; x=S.fr[i].get('extra')
+    if x: r['scap_up_deg'],r['scap_post_tilt_deg'],r['scap_int_rot_deg']=x['up'],x['tilt'],x['irot']
+    B={b['i']:(b,S.bone(b,i,True)) for b in S.bones}; O={k:obj(v,b['f0']) for k,(b,v) in B.items()}
+    for j in S.C.get('joints',[]):
+        a,b=[R.move(S.fr[i]['F'][k],np.array([j['at']]))[0] for k in j['frames']]; q=fcl.DistanceResult(); g=fcl.distance(O[j['a']],O[j['b']],fcl.DistanceRequest(enable_nearest_points=True),q); n=j['name']; r[n+' 중심 어긋남 mm']=float(np.linalg.norm(a-b)*1000); r[n+' 표면 간격 mm']=max(g,0)*1000
+    for a,b in itertools.combinations(B,2):
+        if B[a][0]['fr']==B[b][0]['fr']: continue
+        hit=fcl.collide(O[a],O[b],fcl.CollisionRequest(),fcl.CollisionResult()); dp=0.
+        if hit: dp=max(inside(L,B[a][1],B[b][1],B[b][0]['f0']).max(),inside(L,B[b][1],B[a][1],B[a][0]['f0']).max())
+        r[f"겹침 {B[a][0]['name']}-{B[b][0]['name']} mm"]=float(dp); r[f"닿음 {B[a][0]['name']}-{B[b][0]['name']}"]=int(bool(hit))
+    for k,m in enumerate(S.mus):
+        p=S.muscle(m,k,i); s=G['sub'][k]; n=S.pose['ids'][k]
+        for b,v in B.values():
+            d=inside(L,p[s],v,b['f0']); r[f"{n} 살이 {b['name']} 속 mm"]=float(d.max()); r[f"{n} 살이 {b['name']} 속 1mm+ %"]=float((d>1).mean()*100)
+        N=fn(p,m['f']); c=(N[G['ed'][k][:,0]]*N[G['ed'][k][:,1]]).sum(1); a=np.degrees(np.arccos(np.clip(c,-1,1))); r[f'{n} 새로 접힌 모서리(40도+) %']=float(((a-G['a0'][k])>40).mean()*100); r[f'{n} 이웃 면 각도 99.9% 도']=float(np.percentile(a,99.9))
+        q=S.muscle(m,k,max(0,i-1)); r[f'{n} 한 자세에 움직인 거리 최대 mm']=float(np.linalg.norm(p-q,axis=1).max()*1000)
+        for j,s in enumerate(S.fr[i]['st'][k]): r[f'{n} 가닥{j+1} %']=s['d']
+    return r
+def run(S,base):
+    G.update(S=S,sub=[np.arange(0,len(m['v']),3) for m in S.mus],ed=[edges(m['f']) for m in S.mus]); G['a0']=[]
+    for k,m in enumerate(S.mus): N=fn(m['v'],m['f']); G['a0'].append(np.degrees(np.arccos(np.clip((N[G['ed'][k][:,0]]*N[G['ed'][k][:,1]]).sum(1),-1,1))))
+    with mp.Pool(4) as p: rows=p.map(one,range(len(S.fr)),chunksize=4)
+    with open(base+'-check.csv','w',newline='',encoding='utf-8-sig') as f: w=csv.DictWriter(f,rows[0]); w.writeheader(); [w.writerow({k:round(v,3) for k,v in r.items()}) for r in rows]
+    s={k:{'시작':round(rows[0][k],2),'끝':round(rows[-1][k],2),'최소':round(min(r[k] for r in rows),2),'최대':round(max(r[k] for r in rows),2)} for k in rows[0]}
+    lim=S.C.get('limits',{}); res=[]
+    def ck(t,v,hi): res.append({'항목':t,'값':round(v,2),'한계':hi,'통과':bool(v<=hi)})
+    for j in S.C.get('joints',[]): ck(j['name']+' 중심 어긋남 최대 mm',s[j['name']+' 중심 어긋남 mm']['최대'],j['max_mm']); ck(j['name']+' 표면 간격 최대 mm',s[j['name']+' 표면 간격 mm']['최대'],j['max_mm'])
+    for k in s:
+        if k.startswith('겹침'): ck(f"{k}: 시작({s[k]['시작']})보다 깊어진 양",s[k]['최대']-s[k]['시작'],lim.get('bone_mm',.5))
+        if ' 속 mm' in k: ck(k+': 시작보다 깊어진 양',s[k]['최대']-s[k]['시작'],lim.get('muscle_mm',2))
+        if '새로 접힌' in k: ck(k,s[k]['최대'],lim.get('fold_pct',.1))
+    json.dump({'검사':res,'값':s},open(base+'-check.json','w'),ensure_ascii=False,indent=1)
+    for r in res: print('맞음  ' if r['통과'] else '어긋남',r['항목'],r['값'],'/ 한계',r['한계'])
+    return all(r['통과'] for r in res)

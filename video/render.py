@@ -1,0 +1,137 @@
+"""설정 파일 하나로 영상 한 편을 만들고 모든 프레임을 검사한다.
+python video/render.py video/config/<이름>.json <출력 폴더> [--still] [--scale 2]
+필요: node, gcc, ffmpeg, numpy, scipy, pillow, python-fcl / 글꼴: FONTS=<Pretendard 폴더>"""
+import sys,os,json,base64,subprocess,argparse,ctypes,time,csv
+import numpy as np, multiprocessing as mp
+from scipy.spatial import cKDTree
+from PIL import Image,ImageDraw,ImageFont
+HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=HERE+'/..'
+FONTS=os.environ.get('FONTS',ROOT+'/../Muscle-Action-Atlas/engine')
+W=1080; BONE=(247,221,186); MOVE=(173,208,231)
+# 길이 변화 색: 짧아지면 진한 빨강, 그대로면 옅은 분홍, 길어지면 보라(움직이는 뼈의 파랑과 헷갈리지 않게)
+STOPS=[(-30,(176,18,20)),(-15,(212,58,40)),(0,(226,160,142)),(10,(158,110,190)),(20,(98,58,176))]
+P=ctypes.POINTER; fp=lambda a:a.ctypes.data_as(P(ctypes.c_float)); ip=lambda a:a.ctypes.data_as(P(ctypes.c_int))
+def lib():
+    so=os.path.join(os.environ.get('TMPDIR','/tmp'),f'shade-{os.getuid()}.so'); src=HERE+'/shade.c'
+    if not os.path.exists(so) or os.path.getmtime(so)<os.path.getmtime(src): subprocess.check_call(['gcc','-O3','-march=native','-ffast-math','-shared','-fPIC',src,'-o',so,'-lm'])
+    return ctypes.CDLL(so)
+def unpack(m): d=lambda k:np.frombuffer(base64.b64decode(m[k]),'<u2').reshape(-1,3); return d('v')*m['s']+np.array(m['o']),d('f').astype(np.int32)
+def unit(x): return x/(np.linalg.norm(x,axis=-1,keepdims=True)+1e-12)
+def normals(v,f):
+    n=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); return unit(np.stack([sum(np.bincount(f[:,k],n[:,j],len(v)) for k in range(3)) for j in range(3)],1))
+def tess(v,f,a=.6):
+    """퐁 테셀레이션 한 번. 원래 꼭짓점은 그대로 두고 변의 가운데만 둥글게 더한다"""
+    n=normals(v,f); e=np.sort(np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]),1); u,ix=np.unique(e,axis=0,return_inverse=True); ix=ix.reshape(3,-1)+len(v)
+    m=(v[u[:,0]]+v[u[:,1]])/2; pr=lambda k:m-((m-v[u[:,k]])*n[u[:,k]]).sum(1,keepdims=True)*n[u[:,k]]
+    m=m*(1-a)+a*(pr(0)+pr(1))/2; A,B,C=f.T; p,q,r=ix
+    return np.concatenate([v,m]),np.concatenate([np.c_[A,p,r],np.c_[p,B,q],np.c_[r,q,C],np.c_[p,q,r]]).astype(np.int32)
+def qrot(q,v): t=2*np.cross(q[...,:3],v); return v+q[...,3:4]*t+np.cross(q[...,:3],t)
+def move(F,v): return qrot(np.array(F['q'])[None],v-np.array(F['c']))+np.array(F['o'])
+def cmap(d): x=[s[0] for s in STOPS]; return np.stack([np.interp(d,x,[s[1][j] for s in STOPS]) for j in range(3)],-1)
+class Scene:
+    def __init__(S,cfg):
+        S.C=C=json.load(open(cfg)); S.raw=json.load(open(ROOT+'/'+C['model'])); S.pose=json.loads(subprocess.check_output(['node',HERE+'/pose.js',cfg])); S.fr=S.pose['frames']
+        S.bones=[]
+        for b in C['bones']: v,f=unpack(S.raw['bone'][b['i']]['mesh']); S.bones.append(dict(b,fr=S.raw['bone'][b['i']]['fr'],v0=v,f0=f)); S.bones[-1].update(zip('vf',tess(v,f)))
+        S.mus=[]
+        for k,i in enumerate(S.pose['ids']):
+            m=next(x for x in S.raw['mus'] if x['id']==i); v,f=tess(*unpack(m['mesh'])); v,f=tess(v,f)
+            nd=np.concatenate([np.array(r) for r in S.pose['rest'][k]]); sk=np.concatenate([np.full(len(r),j) for j,r in enumerate(S.pose['rest'][k])]); un=np.concatenate([np.linspace(0,1,len(r)) for r in S.pose['rest'][k]])
+            # 가닥 사이 간격에 맞춘 부드러운 가중치. 주름은 가중치가 갑자기 바뀌는 곳에서 생긴다
+            gap=np.median([cKDTree(nd[sk!=j]).query(nd[sk==j])[0].mean() for j in range(sk.max()+1)]) if sk.max() else .012
+            h=C.get('skin',{}).get('width',float(np.clip(gap*.5,.005,.014))); d2=((v[:,None]-nd[None])**2).sum(-1); w=np.exp(-(d2-d2.min(1,keepdims=True))/(2*h*h)); w/=w.sum(1,keepdims=True)
+            S.mus.append(dict(v=v,f=f,nd=nd,sk=sk,w=w.astype(np.float32),u=w@un,nn=cKDTree(v).query(v,k=24)[1] if C.get('avoid') else None,ws=np.stack([w[:,sk==j].sum(1) for j in range(sk.max()+1)],1),h=h))
+        cam=C['camera']; z=unit(np.array(cam['dir'],float)); x=unit(np.cross([0,0,1],z)); S.R=np.stack([x,np.cross(z,x),z]); S.t=np.array(cam['target']); S.field()
+    def field(S,h=.003):
+        nd=np.concatenate([m['nd'] for m in S.mus]); tg=np.concatenate([np.gradient(m['nd'][m['sk']==j],axis=0) for m in S.mus for j in range(m['sk'].max()+1)]); tg=unit(tg)
+        v=np.concatenate([m['v'] for m in S.mus]); S.go=(v.min(0)-.01).astype(np.float32); S.gn=(np.ceil((v.max(0)+.01-S.go)/h)+1).astype(np.int32); S.gh=h
+        g=np.stack(np.meshgrid(*[np.arange(n)*h for n in S.gn],indexing='ij'),-1).reshape(-1,3)+S.go; out=np.empty_like(g)
+        for a in range(0,len(g),20000): d=((g[a:a+20000,None]-nd[None])**2).sum(-1); w=np.exp(-(d-d.min(1,keepdims=True))/(2*.011**2)); out[a:a+20000]=w@tg
+        S.fld=unit(out).astype(np.float32)
+    def bone(S,b,i,raw=False): return move(S.fr[i]['F'][b['fr']],b['v0' if raw else 'v'])
+    def muscle(S,m,k,i):
+        st=S.fr[i]['st'][k]; p=np.concatenate([s['p'] for s in st]); q=np.concatenate([s['q'] for s in st]); o=np.zeros_like(m['v'])
+        for j in range(len(p)): o+=m['w'][:,j:j+1]*(p[j]+qrot(q[j][None],m['v']-m['nd'][j]))
+        for a in S.C.get('avoid',[]): o=S.clear(m,o,next(b for b in S.bones if b['i']==a),i)
+        return o
+    def clear(S,m,o,b,i):
+        """붙지 않는 뼈 속으로 들어간 살을 한쪽으로 비켜 준다. 그림에만 쓰고 길이 계산에는 쓰지 않는다"""
+        from check import inside
+        v=S.bone(b,i,True); dr=None; nn=m['nn']
+        for _ in range(14):
+            d=inside(S.L,o,v,b['f0'],.012)
+            if d.max()<=0: break
+            if dr is None: k=d>0; c=cKDTree(v).query(o[k],k=12)[1]; dr=unit((o[k]-v[c].mean(1)).mean(0)); dr[2]=min(dr[2],-.6) if dr[2]<0 else max(dr[2],.6); dr=unit(dr)
+            w=(d>0).astype(float)
+            for _ in range(4): w=np.maximum(w,w[nn].mean(1))
+            o=o+dr*.0008*w[:,None]
+        return o
+    def strain(S,m,k,i): return m['ws']@np.array([s['d'] for s in S.fr[i]['st'][k]])
+    def xy(S,p,N=W): c=S.C['camera']; q=(np.asarray(p)-S.t)@S.R.T; return np.stack([N*(c['at'][0]+q[...,0]/c['width']),N*(c['at'][1]-q[...,1]/c['width']),q[...,2]*N/c['width']],-1)
+    def draw(S,i,N):
+        V=[];T=[];K=[];o=0
+        def put(p,f,rest,u,col,k):
+            nonlocal o; n=normals(p,f)@S.R.T; n[:,1]*=-1; V.append(np.c_[S.xy(p,N),n,rest,u,col]); T.append(f+o); K.append(np.full(len(f),k)); o+=len(p)
+        for b in S.bones: put(S.bone(b,i),b['f'],b['v'],np.zeros(len(b['v'])),np.tile(MOVE if b.get('moving') else BONE,(len(b['v']),1)),0)
+        for k,m in enumerate(S.mus): put(S.muscle(m,k,i),m['f'],m['v'],m['u'],cmap(S.strain(m,k,i)),1)
+        V=np.concatenate(V).astype(np.float32); T=np.concatenate(T).astype(np.int32); K=np.concatenate(K).astype(np.int32); im=np.empty((N,N,3),np.uint8); z=np.empty((N,N),np.float32); ids=np.empty((N,N),np.int32); c=S.C['camera']; fd=np.array([*c['fade_top'],*c['fade_bottom']],np.float32)
+        S.L.draw(N,len(T),fp(V),ip(T),ip(K),fp(S.fld),ip(S.gn),fp(S.go),ctypes.c_float(S.gh),fp(fd),im.ctypes.data_as(ctypes.c_void_p),fp(z),ip(ids)); return im,z
+    def track(S):
+        t=S.C.get('track'); 
+        if not t: return None
+        b=next(b for b in S.bones if b['i']==t['bone']); p=b['v0'][b['v0'][:,2].argmin()] if t['pick']=='lowest' else np.array(t['pick']); return np.array([S.xy(move(f['F'][t['frame']],p[None]))[0,:2] for f in S.fr])
+def font(n,s): return ImageFont.truetype(f'{FONTS}/Pretendard-{n}.ttf',s)
+def hud(S,im,i,j,tr,marks):
+    X=S.C['text']; q=2; g=Image.new('RGBA',(W*q,W*q),(251,251,249,0)); d=ImageDraw.Draw(g); n=len(S.fr)-1; ink=(18,44,74); soft=(82,104,129); blue=(9,88,174)
+    T=lambda x,y,s,z,w='Medium',c=ink,a='ls':d.text((x*q,y*q),s,font=font(w,int(z*q)),fill=c,anchor=a); LN=lambda p,c,w:d.line([(x*q,y*q) for x,y in p],fill=c,width=int(w*q),joint='curve')
+    dot=lambda x,y,r,c,o=None,w=0:d.ellipse([(x-r)*q,(y-r)*q,(x+r)*q,(y+r)*q],fill=c,outline=o,width=int(w*q))
+    LN([(52,60),(104,60)],(20,100,188),6); T(52,130,X['title'],50,'Bold'); d.text((53*q,176*q),X['latin'],font=ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf',34*q),fill=soft,anchor='ls')
+    half=S.C['timeline']['frames']/2; ph=0 if i==0 else 2 if i==n else 1 if j<half else 3; T(52,262,X['part'],25,c=soft); T(51,314,X['phase'][ph],38,'Bold',blue); LN([(52,338),(322,338)],(204,215,223),2)
+    a=S.fr[i]['angle']; am=S.fr[-1]['angle']; T(52,384,X['angle'],23); T(322,386,f"{abs(a):.0f}°",38,'Bold',a='rs'); LN([(53,412),(321,412)],(211,225,233),6); x=53+268*a/am; LN([(53,412),(x,412)],(18,99,179),6); dot(x,412,8,(18,99,179))
+    # 가닥별 길이 변화
+    ds=[s['d'] for st in S.fr[i]['st'] for s in st]; O=S.C['strands']; y=690; T(52,y,X['chart'],24,'Bold'); y+=16; cx=212; sc=2.05
+    LN([(cx,y),(cx,y+len(O['order'])*25+4)],(170,184,196),1.5)
+    for r,(k,nm) in enumerate(zip(O['order'],O['names'])):
+        yy=y+17+r*25; v=ds[k]; c=tuple(int(z) for z in cmap(v)); T(52,yy+6,nm,18,c=soft); x=cx+v*sc
+        if abs(v)>.3: d.rectangle([min(cx,x)*q,(yy-8)*q,max(cx,x)*q,(yy+8)*q],fill=c)
+        T(322,yy+6,'0%' if abs(v)<.5 else f'{v:+.0f}%'.replace('-','−'),18,'SemiBold',a='rs')
+    yy=y+len(O['order'])*25+26
+    for r,s in enumerate(X['chart_note']): T(52,yy+r*22,s,18,'SemiBold',ink)
+    for k,(x,y0) in marks.items(): c=tuple(int(z) for z in cmap(ds[k])); dot(x,y0,12,c,(255,255,255),2); T(x,y0+.5,str(O['order'].index(k)+1),15,'Bold',(255,255,255),'mm')
+    if tr is not None:
+        t=S.C['track']; x,y0=tr[i]; T(52,520,t['label'],24,'Bold'); w=d.textlength(t['label'],font('Bold',24*q))/q+52+14; p=[(w,511),(max(w+60,360),511),(x,y0)]; LN(p,(255,255,255),6); LN(p,(23,73,133),2.5); LN([tuple(v) for v in tr],(255,255,255),10)
+        s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(tr,axis=0),axis=1))]; e=s[-1]
+        for a0 in np.arange(0,e,13): b=np.linspace(a0,min(e,a0+5),3); LN(list(zip(np.interp(b,s,tr[:,0]),np.interp(b,s,tr[:,1]))),(33,97,174),5)
+        if i: LN([tuple(v) for v in tr[:i+1]],(0,91,187),6)
+        dot(x,y0,13,(255,255,255)); dot(x,y0,9.5,(7,95,210))
+    LN([(52,978),(1028,978)],(189,205,217),2); T(52,1033,X['motion'],32,'Bold'); T(1028,1031,X['credit'],19,c=(80,102,122),a='rs')
+    out=Image.fromarray(im).resize((W,W),Image.LANCZOS).convert('RGBA'); out.alpha_composite(g.resize((W,W),Image.LANCZOS)); return out.convert('RGB')
+def marks(S):
+    """가닥 끝 번호는 처음부터 끝까지 가려지지 않는 자리에만 단다"""
+    k0=0 if S.C['strands'].get('end','a')=='a' else -1; n=len(S.fr); out={}; zs=[S.draw(i,W)[1] for i in (0,n//2,n-1)]; k=0
+    for m in range(len(S.mus)):
+        for j,s in enumerate(S.fr[0]['st'][m]):
+            for h in (range(1,8) if k0==0 else range(-2,-9,-1)):
+                pts=[S.xy(S.fr[i]['st'][m][j]['p'][h]) for i in (0,n//2,n-1)]; ok=all(0<=x<W and 0<=y<W and z[int(y),int(x)]-d<.016/S.C['camera']['width']*W for (x,y,d),z in zip(pts,zs))
+                if ok: out[k]=(m,j,h); break
+            k+=1
+    return out
+G={}
+def one(a):
+    i,N=a; S=G['S']; im=S.draw(i,N)[0]; return i,[np.asarray(hud(S,im,i,j,G['tr'],G['pos'](i))) for j in G['at'][i]]  # 갈 때와 돌아올 때는 글자만 다르다
+def main():
+    ap=argparse.ArgumentParser(); ap.add_argument('cfg'); ap.add_argument('out'); ap.add_argument('--still',action='store_true'); ap.add_argument('--scale',type=float,default=2); ap.add_argument('--nocheck',action='store_true'); a=ap.parse_args(); t0=time.time()
+    S=Scene(a.cfg); S.L=lib(); G['S']=S; n=len(S.fr); tl=S.C['timeline']; N=int(W*a.scale); os.makedirs(a.out,exist_ok=True); base=f"{a.out}/{S.C['id']}"; tr=S.track(); mk=marks(S); pos=lambda i:{k:tuple(S.xy(S.fr[i]['st'][m][j]['p'][h])[:2]) for k,(m,j,h) in mk.items()}
+    peak=tl['hold_start']+n-1; seq=[max(0,min(n-1,j-tl['hold_start'],peak+tl['hold_end']+n-1-j)) for j in range(tl['frames'])]; need=[0,n//2,n-1] if a.still else range(n)
+    half=tl['frames']/2; at=G['at']={i:[j for j in (next((j for j,x in enumerate(seq) if x==i and j<half),None),next((j for j,x in enumerate(seq) if x==i and j>=half),None)) if j is not None] for i in need}; G.update(tr=tr,pos=pos)
+    with mp.Pool(4) as pool: ims=dict(pool.imap_unordered(one,[(i,N) for i in need]))
+    for nm,i in zip(('start','middle','end'),(0,n//2,n-1)): Image.fromarray(ims[i][0]).save(f'{base}-{nm}.png')
+    if not a.still:
+        src=json.dumps('Adapted 3D model from Movement Chain Atlas. Z-Anatomy, Gauthier Kervyn, Marcin Zielinski et al. CC BY-SA 4.0. BodyParts3D (c) The Database Center for Life Science, CC BY 4.0. This video: CC BY-SA 4.0. https://github.com/tone7718-droid/Movement-Chain-Atlas/blob/main/ATTRIBUTION.md')[1:-1]
+        ff=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{W}','-r',str(tl['fps']),'-i','-','-c:v','libx264','-crf','16','-preset','slow','-pix_fmt','yuv420p','-movflags','+faststart','-metadata','comment='+src,base+'.mp4'],stdin=subprocess.PIPE)
+        for j,i in enumerate(seq): ff.stdin.write(ims[i][0 if j<half or len(ims[i])<2 else 1].tobytes())
+        ff.stdin.close(); assert ff.wait()==0
+    t1=time.time(); print(f'렌더 {t1-t0:.0f}초')
+    if not a.nocheck and not a.still:
+        import check; ok=check.run(S,base); print(f'검사 {time.time()-t1:.0f}초'); sys.exit(0 if ok else 1)
+if __name__=='__main__': sys.path.insert(0,HERE); main()
