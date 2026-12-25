@@ -1,0 +1,12 @@
+// 완성된 움직임 화면의 자료(details/*.json)가 맞물리는지 본다: 움직임, 근육, 매체 파일, 근거 번호, 사례. node checks/details.js
+globalThis.window=globalThis;const fs=require('fs'),R=__dirname+'/../',D=R+'details/';require('../engine.js');require('../chain.js');require('../movements.js');require('../study.js');
+const {LIST,FILES,region}=Movements,S=globalThis.STUDY,ids=JSON.parse(fs.readFileSync(D+'index.json'));let bad=0;const ck=(ok,t)=>{if(!ok){bad++;console.log('어긋남',t)}};
+const files=fs.readdirSync(D).filter(f=>f.endsWith('.json')&&f!=='index.json').map(f=>f.slice(0,-5));ck(files.sort().join()===[...ids].sort().join(),'index.json과 파일 목록이 다름');
+for(const i of ids){const m=LIST.find(x=>x.id===i);ck(m,i+': 없는 움직임');if(!m)continue;const d=JSON.parse(fs.readFileSync(D+i+'.json')),mus=new Set(JSON.parse(fs.readFileSync(R+FILES[region(m)])).mus.map(u=>u.id)),n=(d.evidence||[]).length;
+ if(d.video)for(const f of[d.video.src,d.video.poster])ck(fs.existsSync(D+'media/'+f),i+': 매체 없음 '+f);
+ if(d.table)for(const g of d.table.groups)for(const u of g.ids)ck(mus.has(u),i+': 없는 근육 '+u);
+ for(const p of d.principles||[])for(const r of p.refs||[])ck(r>=0&&r<n,i+': 없는 근거 번호 '+r);
+ for(const e of d.evidence||[])ck(e.who&&/^10\.\d{4,}\//.test(e.doi)&&['초록','본문','본문 일부'].includes(e.read),i+': 근거에 DOI나 읽은 범위가 없음 '+e.who);
+ for(const c of d.cases||[])ck(S.cases.some(x=>x.id===c),i+': 없는 사례 '+c);
+ console.log(i,'근거',n,'임상 판단',d.clinical?'있음':'작성 전')}
+console.log(bad?`어긋남 ${bad}`:'모두 맞음');process.exit(bad?1:0);
