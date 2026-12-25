@@ -10,5 +10,5 @@
  "track": {"frame": "R", "bone": 2, "pick": [-0.2857, -0.017, 0.8563], "label": "노뼈 붓돌기"},
  "strands": {"order": [0, 1], "names": ["1 긴갈래", "2 긴갈래"], "end": "b", "mark_at": [0.38, 0.62]},
  "joints": [{"name": "위노자관절", "a": 1, "b": 2, "at": [-0.23826, 0.02946, 1.08623], "frames": ["U", "R"], "max_mm": 2.0}],
- "text": {"title": "위팔두갈래근 (상완이두근)", "latin": "Musculus biceps brachii", "part": "오른쪽 전완 · 팔꿈치 90°", "phase": ["회내 자세", "회외", "회외 정점", "회내로 복귀"], "angle": "회외로 돈 각도", "motion": "굽힌 팔꿈치에서 전완 회외", "chart": "가닥별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"}
+ "text": {"title": "위팔두갈래근 (상완이두근)", "latin": "Musculus biceps brachii", "part": "오른쪽 전완 · 팔꿈치 90°", "phase": ["회내 자세", "회외", "회외 정점", "회내로 복귀"], "angle": "회외로 돈 각도", "motion": "굽힌 팔꿈치에서 전완 회외", "chart": "가닥별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님", "짧은갈래 색은 긴갈래 값을 빌린 것"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"}
 }

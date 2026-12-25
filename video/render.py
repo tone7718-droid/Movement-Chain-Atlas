@@ -64,11 +64,33 @@ class Scene:
         if isinstance(x,str): return b['extra'][x]-a['extra'][x]
         Q=lambda f,k: np.array(f['F'][k]['q']); inv=lambda q:q*[-1,-1,-1,1]; r=[qmul(inv(Q(f,x[0])),Q(f,x[1])) for f in (a,b)]; return float(np.degrees(2*np.arccos(min(1,abs(r[0]@r[1])))))
     def bone(S,b,i,raw=False): return move(S.fr[i]['F'][b['fr']],b['v0' if raw else 'v'])
-    def muscle(S,m,k,i):
+    def muscle(S,m,k,i,slide=True):
         st=S.fr[i]['st'][k]; p=np.concatenate([dense(s['p'],c) for s,c in zip(st,m['den'])]); q=np.concatenate([dense(s['q'],c,1) for s,c in zip(st,m['den'])]); o=np.zeros_like(m['v'])
         for j in range(len(p)): o+=m['w'][:,j:j+1]*(p[j]+qrot(q[j][None],m['v']-m['nd'][j]))
+        if 'slide' in S.C and slide: o=o+S.slid(k,i)
         for a in S.C.get('avoid',[]): o=S.clear(m,o,next(b for b in S.bones if b['i']==a),i)
         return o
+    def slid(S,k,i,nb=48):
+        """짧아지며 올라온 살이 뼈 속으로 들어가면 그 높이의 단면을 통째로 dir 쪽(뼈의 틀)으로 민다. 근육이 뼈 위를 미끄러지는 것을 흉내 낸 그림이고 길이 계산에는 쓰지 않는다.
+        쉬는 자세부터 뼈에 닿아 있던 높이(고랑 속 힘줄, 닿는곳)는 그 깊이까지 그대로 둔다"""
+        from check import inside
+        from scipy.ndimage import gaussian_filter1d as gs, maximum_filter1d as mx
+        if not hasattr(S,'_sl'):
+            c=S.C['slide']; b=next(b for b in S.bones if b['i']==c['bone']); S._sl=[]; e=unit(np.array(c['dir'],float))
+            for q,m in enumerate(S.mus):
+                j=np.clip((m['u']*nb).astype(int),0,nb-1); sub=np.arange(0,len(j),2); top=lambda d:np.array([d[j[sub]==x].max(initial=0) for x in range(nb)]); D=[]
+                dep=lambda p,t:inside(S.L,(p+t[j][:,None]*dr/1000)[sub],v,b['f0'])
+                for t in range(len(S.fr)):
+                    v=S.bone(b,t,True); dr=qrot(np.array(S.fr[t]['F'][b['fr']]['q'])[None],e[None])[0]; p=S.muscle(m,q,t,False); s=np.zeros(nb)
+                    if t==0: ok=mx(top(dep(p,s)),5)
+                    for _ in range(24):
+                        r=top(dep(p,s))-ok
+                        if r.max()<=.2: break
+                        s=s+np.clip(r,0,1.5)
+                    D.append(s)
+                # 높이와 시간 모두 매끈하게. 먼저 넓힌 뒤 고르게 해서 필요한 만큼은 남긴다
+                D=gs(gs(mx(mx(np.array(D),5,axis=0),5,axis=1),2.,axis=1,mode='nearest'),2.,axis=0,mode='nearest'); D=D-D[:1]; D*=np.clip(np.minimum(np.arange(nb)+.5,nb-.5-np.arange(nb))/5,0,1); S._sl.append((D,e,b))
+        D,e,b=S._sl[k]; dr=qrot(np.array(S.fr[i]['F'][b['fr']]['q'])[None],e[None])[0]; return np.interp(S.mus[k]['u']*nb-.5,np.arange(nb),D[i])[:,None]*dr/1000
     def clear(S,m,o,b,i):
         """붙지 않는 뼈 속으로 들어간 살을 한쪽으로 비켜 준다. 그림에만 쓰고 길이 계산에는 쓰지 않는다"""
         from check import inside
@@ -106,7 +128,7 @@ def hud(S,im,i,j,tr,marks):
     # 함께 일어난 회전: 숫자는 모형에서 잰 정점의 값
     for r,l in enumerate(S.C.get('accompany',[])): T(52,447+r*24,' · '.join(f"{m['name']} 약 {abs(S.mixed(m['of'])):.0f}°" for m in l)+' 동반',18,'SemiBold',soft)
     # 가닥별 길이 변화
-    ds=[s['d'] for st in S.fr[i]['st'] for s in st]; O=S.C['strands']; y=690+(8-len(O['order']))*25; T(52,y,X['chart'],24,'Bold'); y+=16; cx=212; sc=2.05
+    ds=[s['d'] for st in S.fr[i]['st'] for s in st]; O=S.C['strands']; y=690+(8-len(O['order']))*25-22*max(0,len(X['chart_note'])-2); T(52,y,X['chart'],24,'Bold'); y+=16; cx=212; sc=2.05
     LN([(cx,y),(cx,y+len(O['order'])*25+4)],(170,184,196),1.5)
     for r,(k,nm) in enumerate(zip(O['order'],O['names'])):
         yy=y+17+r*25; v=ds[k]; c=tuple(int(z) for z in cmap(v)); T(52,yy+6,nm,18,c=soft); x=cx+v*sc
