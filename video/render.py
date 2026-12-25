@@ -34,24 +34,29 @@ def dense(x,c,quat=0):
     if quat:
         for i in range(1,len(x)): x[i]*=1 if x[i]@x[i-1]>=0 else -1
     t=np.linspace(0,len(x)-1,(len(x)-1)*c+1); o=np.stack([np.interp(t,np.arange(len(x)),x[:,j]) for j in range(x.shape[1])],1); return unit(o) if quat else o
-def cmap(d): x=[s[0] for s in STOPS]; return np.stack([np.interp(d,x,[s[1][j] for s in STOPS]) for j in range(3)],-1)
+def cmap(d,k=1):
+    """k: 색 범위를 넓히는 배수(설정 color_scale). 변화가 -30%를 넘는 근육에서 갈래 차이가 한 색으로 뭉개지지 않게 한다"""
+    x=[s[0]*k for s in STOPS]; return np.stack([np.interp(d,x,[s[1][j] for s in STOPS]) for j in range(3)],-1)
 class Scene:
     def __init__(S,cfg):
-        S.C=C=json.load(open(cfg)); S.raw=json.load(open(ROOT+'/'+C['model'])); S.pose=json.loads(subprocess.check_output(['node',HERE+'/pose.js',cfg])); S.fr=S.pose['frames']
+        S.C=C=json.load(open(cfg)); S.ck=C.get('color_scale',1); S.raw=json.load(open(ROOT+'/'+C['model'])); S.pose=json.loads(subprocess.check_output(['node',HERE+'/pose.js',cfg])); S.fr=S.pose['frames']
         S.bones=[]
         for b in C['bones']: v,f=unpack(S.raw['bone'][b['i']]['mesh']); S.bones.append(dict(b,fr=S.raw['bone'][b['i']]['fr'],v0=v,f0=f)); S.bones[-1].update(zip('vf',tess(v,f)))
         S.mus=[]
         for k,i in enumerate(S.pose['ids']):
             m=next(x for x in S.raw['mus'] if x['id']==i); v,f=tess(*unpack(m['mesh'])); v,f=tess(v,f)
-            join=lambda R:(np.concatenate(R),np.concatenate([np.full(len(r),j) for j,r in enumerate(R)]),np.concatenate([np.linspace(0,1,len(r)) for r in R])); rs=[np.array(r) for r in S.pose['rest'][k]]; nd,sk,un=join(rs)
+            join=lambda R:(np.concatenate(R),np.concatenate([np.full(len(r),j) for j,r in enumerate(R)]),np.concatenate([np.linspace(0,1,len(r)) for r in R])); ks=next(([S.pose['ids'].index(x) for x in g] for g in C.get('join',[]) if i in g),[k]); rs=[np.array(r) for q in ks for r in S.pose['rest'][q]];  # join: 한 근육의 갈래끼리는 가닥을 함께 써야 이음새가 벌어지지 않는다
+            nd,sk,un=join(rs)
             # 가닥 사이 간격에 맞춘 부드러운 가중치. 주름은 가중치가 갑자기 바뀌는 곳에서 생긴다
             gap=np.median([cKDTree(nd[sk!=j]).query(nd[sk==j])[0].mean() for j in range(sk.max()+1)]) if sk.max() else .012
             h=C.get('skin',{}).get('width',float(np.clip(gap*.5,.005,.014)))
             # 마디 간격이 섞는 폭보다 넓으면 살이 토막토막 움직인다. 그때만 마디를 촘촘히 나눈다
             sp=[np.linalg.norm(np.diff(r,axis=0),axis=1).max() for r in rs]; den=[int(np.ceil(x/(h*.5))) if x>h else 1 for x in sp]; nd,sk,un=join([dense(r,c) for r,c in zip(rs,den)])
             d2=((v[:,None]-nd[None])**2).sum(-1); w=np.exp(-(d2-d2.min(1,keepdims=True))/(2*h*h)); w/=w.sum(1,keepdims=True)
-            S.mus.append(dict(v=v,f=f,nd=nd,sk=sk,w=w.astype(np.float32),u=w@un,den=den,nn=cKDTree(v).query(v,k=24)[1] if C.get('avoid') else None,ws=np.stack([w[:,sk==j].sum(1) for j in range(sk.max()+1)],1),h=h))
-        cam=C['camera']; z=unit(np.array(cam['dir'],float)); x=unit(np.cross([0,0,1],z)); S.R=np.stack([x,np.cross(z,x),z]); S.t=np.array(cam['target']); S.field()
+            S.mus.append(dict(ks=ks,v=v,f=f,nd=nd,sk=sk,w=w.astype(np.float32),u=w@un,den=den,nn=cKDTree(v).query(v,k=24)[1] if C.get('avoid') else None,ws=np.stack([w[:,sk==j].sum(1) for j in range(sk.max()+1)],1),h=h))
+        cam=C['camera']; z=unit(np.array(cam['dir'],float)); x=unit(np.cross([0,0,1],z)); S.R=np.stack([x,np.cross(z,x),z]); S.field()
+        # 덧그림(inset): 겉 근육을 걷어 낸 같은 자세. 시점은 같고 자리와 확대만 다르다
+        x=C.get('inset'); S.cams=[C['camera']]+([{**C['camera'],**x['camera']}] if x else []); S.hide=[[],x['hide'] if x else []]
     def field(S,h=.003):
         nd=np.concatenate([m['nd'] for m in S.mus]); tg=np.concatenate([np.gradient(m['nd'][m['sk']==j],axis=0) for m in S.mus for j in range(m['sk'].max()+1)]); tg=unit(tg)
         v=np.concatenate([m['v'] for m in S.mus]); S.go=(v.min(0)-.01).astype(np.float32); S.gn=(np.ceil((v.max(0)+.01-S.go)/h)+1).astype(np.int32); S.gh=h
@@ -65,7 +70,7 @@ class Scene:
         Q=lambda f,k: np.array(f['F'][k]['q']); inv=lambda q:q*[-1,-1,-1,1]; r=[qmul(inv(Q(f,x[0])),Q(f,x[1])) for f in (a,b)]; return float(np.degrees(2*np.arccos(min(1,abs(r[0]@r[1])))))
     def bone(S,b,i,raw=False): return move(S.fr[i]['F'][b['fr']],b['v0' if raw else 'v'])
     def muscle(S,m,k,i,slide=True):
-        st=S.fr[i]['st'][k]; p=np.concatenate([dense(s['p'],c) for s,c in zip(st,m['den'])]); q=np.concatenate([dense(s['q'],c,1) for s,c in zip(st,m['den'])]); o=np.zeros_like(m['v'])
+        st=[s for q in m['ks'] for s in S.fr[i]['st'][q]]; p=np.concatenate([dense(s['p'],c) for s,c in zip(st,m['den'])]); q=np.concatenate([dense(s['q'],c,1) for s,c in zip(st,m['den'])]); o=np.zeros_like(m['v'])
         for j in range(len(p)): o+=m['w'][:,j:j+1]*(p[j]+qrot(q[j][None],m['v']-m['nd'][j]))
         if 'slide' in S.C and slide: o=o+S.slid(k,i)
         for a in S.C.get('avoid',[]): o=S.clear(m,o,next(b for b in S.bones if b['i']==a),i)
@@ -103,15 +108,16 @@ class Scene:
             for _ in range(4): w=np.maximum(w,w[nn].mean(1))
             o=o+dr*.0008*w[:,None]
         return o
-    def strain(S,m,k,i): return m['ws']@np.array([s['d'] for s in S.fr[i]['st'][k]])
-    def xy(S,p,N=W): c=S.C['camera']; q=(np.asarray(p)-S.t)@S.R.T; return np.stack([N*(c['at'][0]+q[...,0]/c['width']),N*(c['at'][1]-q[...,1]/c['width']),q[...,2]*N/c['width']],-1)
-    def draw(S,i,N):
+    def strain(S,m,k,i): return m['ws']@np.array([s['d'] for q in m['ks'] for s in S.fr[i]['st'][q]])
+    def xy(S,p,N=W,view=0): c=S.cams[view]; q=(np.asarray(p)-np.array(c['target']))@S.R.T; return np.stack([N*(c['at'][0]+q[...,0]/c['width']),N*(c['at'][1]-q[...,1]/c['width']),q[...,2]*N/c['width']],-1)
+    def draw(S,i,N,view=0):
         V=[];T=[];K=[];o=0
         def put(p,f,rest,u,col,k):
-            nonlocal o; n=normals(p,f)@S.R.T; n[:,1]*=-1; V.append(np.c_[S.xy(p,N),n,rest,u,col]); T.append(f+o); K.append(np.full(len(f),k)); o+=len(p)
+            nonlocal o; n=normals(p,f)@S.R.T; n[:,1]*=-1; V.append(np.c_[S.xy(p,N,view),n,rest,u,col]); T.append(f+o); K.append(np.full(len(f),k)); o+=len(p)
         for b in S.bones: put(S.bone(b,i),b['f'],b['v'],np.zeros(len(b['v'])),np.tile(MOVE if b.get('moving') else BONE,(len(b['v']),1)),0)
-        for k,m in enumerate(S.mus): put(S.muscle(m,k,i),m['f'],m['v'],m['u'],cmap(S.strain(m,k,i)),1)
-        V=np.concatenate(V).astype(np.float32); T=np.concatenate(T).astype(np.int32); K=np.concatenate(K).astype(np.int32); im=np.empty((N,N,3),np.uint8); z=np.empty((N,N),np.float32); ids=np.empty((N,N),np.int32); c=S.C['camera']; fd=np.array([*c['fade_top'],*c['fade_bottom']],np.float32)
+        for k,m in enumerate(S.mus):
+            if S.pose['ids'][k] not in S.hide[view]: put(S.muscle(m,k,i),m['f'],m['v'],m['u'],cmap(S.strain(m,k,i),S.ck),1)
+        V=np.concatenate(V).astype(np.float32); T=np.concatenate(T).astype(np.int32); K=np.concatenate(K).astype(np.int32); im=np.empty((N,N,3),np.uint8); z=np.empty((N,N),np.float32); ids=np.empty((N,N),np.int32); c=S.cams[view]; fd=np.array([*c['fade_top'],*c['fade_bottom']],np.float32)
         S.L.draw(N,len(T),fp(V),ip(T),ip(K),fp(S.fld),ip(S.gn),fp(S.go),ctypes.c_float(S.gh),fp(fd),im.ctypes.data_as(ctypes.c_void_p),fp(z),ip(ids)); return im,z
     def track(S):
         t=S.C.get('track'); 
@@ -127,41 +133,45 @@ def hud(S,im,i,j,tr,marks):
     a=S.fr[i]['angle']; am=S.fr[-1]['angle']; T(52,384,X['angle'],23); T(322,386,f"{abs(a):.0f}°",38,'Bold',a='rs'); LN([(53,412),(321,412)],(211,225,233),6); x=53+268*a/am; LN([(53,412),(x,412)],(18,99,179),6); dot(x,412,8,(18,99,179))
     # 함께 일어난 회전: 숫자는 모형에서 잰 정점의 값
     for r,l in enumerate(S.C.get('accompany',[])): T(52,447+r*24,' · '.join(f"{m['name']} 약 {abs(S.mixed(m['of'])):.0f}°" for m in l)+' 동반',18,'SemiBold',soft)
-    # 가닥별 길이 변화
-    ds=[s['d'] for st in S.fr[i]['st'] for s in st]; O=S.C['strands']; y=690+(8-len(O['order']))*25-22*max(0,len(X['chart_note'])-2); T(52,y,X['chart'],24,'Bold'); y+=16; cx=212; sc=2.05
+    # 가닥별 길이 변화. order에 [0,1]처럼 묶어 적으면 갈래 하나로 보고 평균을 적는다
+    ds=[s['d'] for st in S.fr[i]['st'] for s in st]; O=S.C['strands']; bz=O.get('bar',{}); grp=[g if isinstance(g,list) else [g] for g in O['order']]; ds={k:np.mean([ds[q] for q in g]) for g in grp for k in g}; y=690+(8-len(O['order']))*25-22*max(0,len(X['chart_note'])-2); T(52,y,X['chart'],24,'Bold'); y+=16; cx=bz.get('zero',212); sc=bz.get('px_per_pct',2.05)
     LN([(cx,y),(cx,y+len(O['order'])*25+4)],(170,184,196),1.5)
-    for r,(k,nm) in enumerate(zip(O['order'],O['names'])):
-        yy=y+17+r*25; v=ds[k]; c=tuple(int(z) for z in cmap(v)); T(52,yy+6,nm,18,c=soft); x=cx+v*sc
+    for r,(k,nm) in enumerate(zip(grp,O['names'])):
+        yy=y+17+r*25; v=ds[k[0]]; c=tuple(int(z) for z in cmap(v,S.ck)); T(52,yy+6,nm,18,c=soft); x=cx+v*sc
         if abs(v)>.3: d.rectangle([min(cx,x)*q,(yy-8)*q,max(cx,x)*q,(yy+8)*q],fill=c)
         T(322,yy+6,'0%' if abs(v)<.5 else f'{v:+.0f}%'.replace('-','−'),18,'SemiBold',a='rs')
     yy=y+len(O['order'])*25+26
     for r,s in enumerate(X['chart_note']): T(52,yy+r*22,s,18,'SemiBold',ink)
-    for k,(x,y0) in marks.items(): c=tuple(int(z) for z in cmap(ds[k])); dot(x,y0,12,c,(255,255,255),2); T(x,y0+.5,str(O['order'].index(k)+1),15,'Bold',(255,255,255),'mm')
+    for k,(x,y0) in marks.items(): c=tuple(int(z) for z in cmap(ds[k],S.ck)); dot(x,y0,12,c,(255,255,255),2); T(x,y0+.5,str(next(r for r,g in enumerate(grp) if k in g)+1),15,'Bold',(255,255,255),'mm')
     if tr is not None:
         t=S.C['track']; x,y0=tr[i]; T(52,520,t['label'],24,'Bold'); w=d.textlength(t['label'],font('Bold',24*q))/q+52+14; p=[(w,511),(max(w+60,360),511),(x,y0)]; LN(p,(255,255,255),6); LN(p,(23,73,133),2.5); LN([tuple(v) for v in tr],(255,255,255),10)
         s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(tr,axis=0),axis=1))]; e=s[-1]
         for a0 in np.arange(0,e,13): b=np.linspace(a0,min(e,a0+5),3); LN(list(zip(np.interp(b,s,tr[:,0]),np.interp(b,s,tr[:,1]))),(33,97,174),5)
         if i: LN([tuple(v) for v in tr[:i+1]],(0,91,187),6)
         dot(x,y0,13,(255,255,255)); dot(x,y0,9.5,(7,95,210))
+    if 'inset' in S.C: b=S.C['inset']['box']; d.rounded_rectangle([v*q for v in (b[0],b[1],b[0]+b[2],b[1]+44)],14*q,fill=(251,251,249,255),corners=(True,True,False,False)); d.rounded_rectangle([v*q for v in (b[0],b[1],b[0]+b[2],b[1]+b[3])],14*q,outline=(170,184,196),width=2*q); T(b[0]+14,b[1]+31,S.C['inset']['label'],20,'Bold')
     LN([(52,978),(1028,978)],(189,205,217),2); T(52,1033,X['motion'],32,'Bold'); T(1028,1031,X['credit'],19,c=(80,102,122),a='rs')
     out=Image.fromarray(im).resize((W,W),Image.LANCZOS).convert('RGBA'); out.alpha_composite(g.resize((W,W),Image.LANCZOS)); return out.convert('RGB')
 def marks(S):
-    """가닥 끝 번호는 처음부터 끝까지 가려지지 않는 자리에만 단다"""
-    k0=0 if S.C['strands'].get('end','a')=='a' else -1; n=len(S.fr); out={}; zs=[S.draw(i,W)[1] for i in (0,n//2,n-1)]; k=0
+    """가닥 끝 번호는 처음부터 끝까지 가려지지 않는 자리에만 단다. 갈래(가닥 묶음)마다 하나만 단다"""
+    k0=0 if S.C['strands'].get('end','a')=='a' else -1; n=len(S.fr); out={}; T3=(0,n//2,n-1); zs=[[S.draw(i,W,q)[1] for i in T3] for q in range(len(S.cams))]; k=0; grp=[g for g in S.C['strands']['order'] if isinstance(g,list)]
     for m in range(len(S.mus)):
+        q=int(len(S.cams)>1 and S.pose['ids'][m] not in S.hide[1]); bx=S.C['inset']['box'] if q else (0,0,W,W)
         for j,s in enumerate(S.fr[0]['st'][m]):
-            at=S.C['strands'].get('mark_at'); n0=len(s['p']); c=round(at[k]*(n0-1)) if at else None
-            for h in ([c,c+1,c-1,c+2,c-2] if at else range(1,8) if k0==0 else range(-2,-9,-1)):
-                pts=[S.xy(S.fr[i]['st'][m][j]['p'][h]) for i in (0,n//2,n-1)]; ok=all(0<=x<W and 0<=y<W and z[int(y),int(x)]-d<(.05 if at else .016)/S.C['camera']['width']*W for (x,y,d),z in zip(pts,zs))
-                if ok: out[k]=(m,j,h); break
+            at=S.C['strands'].get('mark_at'); n0=len(s['p']); c=round(at[k]*(n0-1)) if at and at[k] is not None else None; dup=any(k in g and any(o in g for o in out) for g in grp)
+            for h in () if dup or (at and c is None) else ([c,c+1,c-1,c+2,c-2] if at else range(1,8) if k0==0 else range(-2,-9,-1)):
+                pts=[S.xy(S.fr[i]['st'][m][j]['p'][h],W,q) for i in T3]; ok=all(bx[0]<=x<bx[0]+bx[2] and bx[1]<=y<bx[1]+bx[3] and z[int(y),int(x)]-d<(.05 if at else .016)/S.cams[q]['width']*W for (x,y,d),z in zip(pts,zs[q]))
+                if ok: out[k]=(m,j,h,q); break
             k+=1
     return out
 G={}
 def one(a):
-    i,N=a; S=G['S']; im=S.draw(i,N)[0]; return i,[np.asarray(hud(S,im,i,j,G['tr'],G['pos'](i))) for j in G['at'][i]]  # 갈 때와 돌아올 때는 글자만 다르다
+    i,N=a; S=G['S']; im=S.draw(i,N)[0]
+    if 'inset' in S.C: x,y,w,h=[int(v*N/W) for v in S.C['inset']['box']]; im[y:y+h,x:x+w]=S.draw(i,N,1)[0][y:y+h,x:x+w]
+    return i,[np.asarray(hud(S,im,i,j,G['tr'],G['pos'](i))) for j in G['at'][i]]  # 갈 때와 돌아올 때는 글자만 다르다
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('cfg'); ap.add_argument('out'); ap.add_argument('--still',action='store_true'); ap.add_argument('--scale',type=float,default=2); ap.add_argument('--nocheck',action='store_true'); a=ap.parse_args(); t0=time.time()
-    S=Scene(a.cfg); S.L=lib(); G['S']=S; n=len(S.fr); tl=S.C['timeline']; N=int(W*a.scale); os.makedirs(a.out,exist_ok=True); base=f"{a.out}/{S.C['id']}"; tr=S.track(); mk=marks(S); pos=lambda i:{k:tuple(S.xy(S.fr[i]['st'][m][j]['p'][h])[:2]) for k,(m,j,h) in mk.items()}
+    S=Scene(a.cfg); S.L=lib(); G['S']=S; n=len(S.fr); tl=S.C['timeline']; N=int(W*a.scale); os.makedirs(a.out,exist_ok=True); base=f"{a.out}/{S.C['id']}"; tr=S.track(); mk=marks(S); pos=lambda i:{k:tuple(S.xy(S.fr[i]['st'][m][j]['p'][h],W,q)[:2]) for k,(m,j,h,q) in mk.items()}
     peak=tl['hold_start']+n-1; seq=[max(0,min(n-1,j-tl['hold_start'],peak+tl['hold_end']+n-1-j)) for j in range(tl['frames'])]; need=[0,n//2,n-1] if a.still else range(n)
     half=tl['frames']/2; at=G['at']={i:[j for j in (next((j for j,x in enumerate(seq) if x==i and j<half),None),next((j for j,x in enumerate(seq) if x==i and j>=half),None)) if j is not None] for i in need}; G.update(tr=tr,pos=pos)
     with mp.Pool(4) as pool: ims=dict(pool.imap_unordered(one,[(i,N) for i in need]))

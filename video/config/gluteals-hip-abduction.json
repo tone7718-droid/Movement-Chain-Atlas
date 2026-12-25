@@ -1,0 +1,18 @@
+{
+ "id": "gluteals-hip-abduction",
+ "model": "regions/leg.json",
+ "muscles": ["gmed_a", "gmed_m", "gmed_p", "gmin_a", "gmin_p"],
+ "join": [["gmed_a", "gmed_m", "gmed_p"], ["gmin_a", "gmin_p"]],
+ "movement": {"from": {}, "to": {"abd": 40}, "steps": 60},
+ "timeline": {"fps": 30, "frames": 150, "hold_start": 7, "hold_end": 15},
+ "camera": {"dir": [-1, 1, 0.12], "target": [-0.1, 0.02, 0.86], "at": [0.66, 0.42], "width": 0.6, "fade_top": [-0.2, -0.1], "fade_bottom": [0.8, 0.9]},
+ "bones": [{"i": 0, "name": "골반"}, {"i": 1, "name": "넙다리뼈", "moving": true}, {"i": 3, "name": "무릎뼈", "moving": true}, {"i": 4, "name": "정강뼈·종아리뼈", "moving": true}],
+ "angle": {"type": "plane", "in": "P", "frame": "F", "a": [-0.08206, 0.00485, 0.85773], "b": [-0.07605, 0.03519, 0.45567], "axis": [0, 1, 0], "note": "고관절 중심에서 무릎 중심으로 이은 선이 골반의 앞뒤축 둘레로 돈 각(이마면에서 벌어진 각)"},
+ "skin": {"width": 0.012},
+ "track": {"frame": "F", "bone": 1, "pick": [-0.1485, 0.0117, 0.8348], "label": "큰돌기 (대전자)"},
+ "strands": {"order": [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]], "names": ["1 중둔근 앞", "2 중둔근 가운데", "3 중둔근 뒤", "4 소둔근 앞", "5 소둔근 뒤"], "end": "a", "mark_at": [0.3, null, 0.25, null, null, 0.25, 0.35, null, null, 0.35], "bar": {"zero": 268, "px_per_pct": 1.8}},
+ "joints": [{"name": "고관절", "a": 0, "b": 1, "at": [-0.08206, 0.00485, 0.85773], "frames": ["P", "F"], "max_mm": 2.0}],
+ "text": {"title": "중둔근 · 소둔근", "latin": "Gluteus medius, minimus", "part": "오른쪽 고관절", "phase": ["시작 자세", "외전", "외전 정점", "시작 자세로 복귀"], "angle": "외전 각도", "motion": "고관절 외전", "chart": "갈래별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님", "색 범위 0 ~ −51%"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"},
+ "color_scale": 1.7,
+ "inset": {"hide": ["gmed_a", "gmed_m", "gmed_p"], "box": [345, 560, 318, 396], "camera": {"target": [-0.105, 0.015, 0.885], "at": [0.462, 0.715], "width": 0.62, "fade_bottom": [0.97, 1.0]}, "label": "중둔근을 걷어 낸 모습"}
+}

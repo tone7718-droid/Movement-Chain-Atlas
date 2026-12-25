@@ -103,6 +103,23 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
 .go{background:var(--key);border-color:var(--key);color:var(--deep);font-weight:700}.fb{border:2px solid var(--line);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
 .tb{overflow-x:auto}table{border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:start;padding:8px 20px 8px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:600;font-size:14px}.rec{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);max-width:720px}.rec button{flex:none}
 @media(max-width:860px){.pr{grid-template-columns:minmax(0,1fr)}.rg{grid-template-columns:repeat(2,minmax(0,1fr))}.two2,.lab{grid-template-columns:minmax(0,1fr)}.lab{padding:12px}.lab canvas{height:300px}}
+/* 완성된 움직임 화면(details/*.json). 자료가 없는 움직임에는 걸리지 않는다 */
+.side>#ft{display:flex;flex-direction:column;gap:18px}
+#dv,#dm{display:grid;gap:14px}#dv[hidden],#dm[hidden]{display:none}#dv h2{font-size:26px}#dv p,#dm p{margin:0}
+#dv video{display:block;width:100%;max-width:560px;aspect-ratio:1;border-radius:14px;background:#fbfbf9}
+#dv h3,#dm h3{font-size:19px;margin:12px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.dt{width:100%}.dt th,.dt td{padding:7px 0 7px 8px;text-align:end;white-space:nowrap}.dt th:first-child,.dt td:first-child{text-align:start;padding-left:0;white-space:normal}.dt .gh td{color:var(--soft);font-size:14px;padding-top:14px}
+.lim{border-left:4px solid var(--short);padding-left:12px;display:grid;gap:8px;font-size:15px}
+.pn{display:grid;gap:4px}.pn b{font-size:17px}
+.ev{list-style:none;margin:0;padding:0;display:grid;gap:14px}.ev li{display:grid;gap:3px}.rd{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 9px;font-size:13px;color:var(--soft);margin-left:6px}.rd.ag{color:var(--key);border-color:var(--key)}
+#dm .cr{background:var(--bg)}
+.ud{margin:0;padding-left:1.2em;display:grid;gap:6px}.todo{border:2px dashed var(--line);border-radius:12px;padding:22px 16px;text-align:center;color:var(--soft);font-weight:650}
+@media(max-width:860px){
+ /* 휴대폰: 움직임 고르기 → 영상·표 → 3D와 각도 → 막대 → 원리·근거·판단. 원리부터는 붙어 있는 3D를 덮고 올라온다 */
+ #move.on.det{display:flex;flex-direction:column}.det .side{display:contents}.det .side>*{order:4;padding:0 16px;background:var(--deep)}
+ .det .side>:first-child{order:1;padding-block:18px}.det #dv{order:2;padding-bottom:24px}.det .stage{order:3;flex:none}.det #ctl{padding-top:18px}.det #lists{padding-block:18px}
+ .det #dm,.det #ft{order:5;position:relative;z-index:4}.det #ft{order:6;padding-block:32px}.det #dm h3{scroll-margin-top:16px}
+}
 </style></head><body>
 <header><h1>움직임 연결 도감 견본</h1><nav aria-label="화면"><a href="#move">움직여 보기</a><a href="#study">임상 추론</a><a href="#check">계산 확인</a><a href="#chain">먼 부위 연결</a><a href="#plan">개발 순서</a></nav></header>
 <section id="move">
@@ -110,10 +127,14 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
  <div class="views" id="views"></div></div>
  <div class="side">
   <div><div class="seg" id="jo" role="group" aria-label="관절"></div><div class="btns" id="mv" role="group" aria-label="움직임"></div></div>
+  <div id="dv" hidden></div>
   <div class="ctl" id="ctl"></div>
   <div id="lists"></div>
+  <div id="dm" hidden></div>
+  <div id="ft">
   <p class="soft sm">%는 움직임을 시작할 때와 비교한 길이예요. "시작부터 짧음"은 함께 정한 다른 관절 때문에 해부학 자세보다 짧은 채로 시작한다는 뜻이에요. 막대는 갈래 평균, 흰 선은 갈래마다 다른 범위예요. 3% 안쪽은 "거의 그대로"로 봐요. 힘줄이 길거나 조금만 움직이는 체간, 발목, 전완, 손목은 1%로 봐요.</p>
   <p class="soft sm">개발 중인 견본이에요. 근육 살의 모양은 설명용이고, 숫자는 이는곳에서 닿는곳까지 이은 길의 길이예요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
+  </div>
  </div>
 </section>
 <section id="study"><div class="page" id="st"></div></section>
@@ -168,5 +189,5 @@ checks/         주동근 방향, 값이 튀는 곳, 반대 움직임 검사</pr
 <p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
 
 </div></section>
-<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="chain.js"></script><script src="movements.js"></script><script src="plain.js"></script><script src="links.js"></script><script src="view.js"></script><script src="content.js"></script><script src="study.js"></script><script src="study-view.js"></script><script src="app.js"></script>
+<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="chain.js"></script><script src="movements.js"></script><script src="plain.js"></script><script src="links.js"></script><script src="view.js"></script><script src="content.js"></script><script src="study.js"></script><script src="study-view.js"></script><script src="detail.js"></script><script src="app.js"></script>
 </body></html>

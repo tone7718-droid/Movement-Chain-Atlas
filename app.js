@@ -48,7 +48,7 @@ function render(){
   return`<button class="bar" data-u="${r.id}" aria-expanded="${focus===r.id}" aria-pressed="${focus===r.id}"><span>${m.old}${t?`<span class="sub">${t}</span>`:''}</span><span class="tr"><i style="left:${a}%;width:${Math.max(.6,b-a)}%;background:${col(r.mean,f0)}"></i>${r.max-r.min>f0*.7?`<u style="left:${pos(r.min)}%;width:${pos(r.max)-pos(r.min)}%"></u>`:''}</span><b>${F1(r.mean,f0)}</b></button>`+(focus===r.id?open(r):'')};
  const box=(t,c,rs)=>`<h3 class="lh"><i style="background:${c}"></i>${t} <span class="soft">${rs.length}</span></h3>`+(rs.length?rs.map(bar).join(''):'<p class="soft sm" style="margin:0">없어요</p>');
  const fl=R.filter(r=>Math.abs(r.mean)<f0&&(!X||X.has(r.id))),fo=fl.some(r=>r.id===focus)||$('lists').querySelector('details')?.open;
- $('lists').innerHTML=(PLAIN[mv.id]&&!ad?`<div class="plain"><p class="soft sm">쉬운 설명 <b>초안</b></p><p>${PLAIN[mv.id][0]}</p><p class="soft sm">${mv.def}°까지 움직였을 때의 이야기예요. 길어진다고 꼭 당기는 느낌이 드는 것은 아니에요.</p></div>`:'')+linkBox(R)+(sc.length?`<p class="lay">어깨뼈가 ${sc.join(', ')}만큼 함께 움직인 자세예요.</p>`:opt.fix?'<p class="lay">어깨뼈를 멈춘 가상의 자세예요. 실제 팔은 이렇게 따로 움직이지 않아요.</p>':'')+[mv.joint,mv.id].map(k=>NOTE[k]?`<p class="lay">${NOTE[k]}</p>`:'').join('')+
+ $('lists').innerHTML=(PLAIN[mv.id]&&!ad&&!MovementDetail.has(mv.id)?`<div class="plain"><p class="soft sm">쉬운 설명 <b>초안</b></p><p>${PLAIN[mv.id][0]}</p><p class="soft sm">${mv.def}°까지 움직였을 때의 이야기예요. 길어진다고 꼭 당기는 느낌이 드는 것은 아니에요.</p></div>`:'')+linkBox(R)+(sc.length?`<p class="lay">어깨뼈가 ${sc.join(', ')}만큼 함께 움직인 자세예요.</p>`:opt.fix?'<p class="lay">어깨뼈를 멈춘 가상의 자세예요. 실제 팔은 이렇게 따로 움직이지 않아요.</p>':'')+[mv.joint,mv.id].map(k=>NOTE[k]?`<p class="lay">${NOTE[k]}</p>`:'').join('')+
   box('길어지는 근육','var(--long)',lo.sort((a,b)=>b.mean-a.mean))+box('짧아지는 근육','var(--short)',sh.sort((a,b)=>a.mean-b.mean))+
   `<details${fo?' open':''}><summary>거의 그대로인 근육 ${fl.length}개</summary>${fl.map(bar).join('')}${X&&X.size<R.length?`<p class="soft sm">이 관절을 지나지 않는 등 관련이 적은 근육 ${R.length-X.size}개는 목록에서 뺐어요.</p>`:''}</details>`;
  if(act)document.querySelector(`[data-u="${act}"]`)?.focus({preventScroll:true})}
@@ -63,10 +63,10 @@ let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()
 // 움직임 고르기: 0°에서 기본 각도까지 움직여 보여 준다
 // 함께 정한 다른 관절 때문에 자리가 옮겨지면 카메라도 따라간다
 function aimAt(){if(!V)return;const w=VW[mv.joint];if(!w){V.vw=null;return}let aim=mv.aim||w.aim;if(w.fo){const[k,t]=w.fo,f=M.pose(poseOf(mv,0,opt).a)[k];aim=aim.map((x,i)=>x+(f.o[i]-f.c[i])*t)}V.vw={aim,d:w.d}}
-async function pick(m,anim){if(V&&ln!=null){V.setLink(null);V.ghost(null)}mv=m;opt={ax:(m.aux||[]).map(()=>0)};focus=null;ln=null;const t=++tw,r=region(m);side();
+async function pick(m,anim){MovementDetail.clear();if(V&&ln!=null){V.setLink(null);V.ghost(null)}mv=m;opt={ax:(m.aux||[]).map(()=>0)};focus=null;ln=null;const t=++tw,r=region(m);side();
  if(!MS[r]){$('head').textContent=full(m);$('sub').textContent='모형을 불러오는 중이에요';$('lists').innerHTML='';try{await load(r)}catch(e){console.error(e);if(t===tw){$('sub').textContent='모형을 불러오지 못했어요. 새로고침해 주세요.';$('load').textContent=''}return}if(t!==tw)return}
  if(M!==MS[r]){M=MS[r];U=Object.fromEntries(M.m.mus.map(u=>[u.id,u]));if(V)V.use(M)}
- aimAt();
+ MovementDetail.show(m,M,d=>run(M,m,d),()=>m===mv&&render());aimAt();
  const to=m.def,still=!anim||matchMedia('(prefers-reduced-motion:reduce)').matches,a0=V?V.az:0,z0=V?V.zoom:1,da=((m.cam[0]-a0+540)%360)-180,t0=performance.now();deg=still?to:0;side();
  const step=n=>{if(t!==tw)return;const k=still?1:Math.max(0,Math.min(1,(n-t0)/1100)),e=(1-Math.cos(Math.PI*k))/2;deg=Math.round(to*e);if(V){V.az=a0+da*Math.min(1,e*1.6);V.pol=m.cam[1];V.zoom=z0+((m.cam[2]||1)-z0)*e}render();if(k<1)requestAnimationFrame(step)};step(t0)}
 document.addEventListener('input',e=>{if(e.target.id==='deg'&&M){tw++;deg=+e.target.value;later()}else if(e.target.id==='deg2'&&opt.add){tw++;opt.add={...opt.add,deg:+e.target.value};later()}});
