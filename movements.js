@@ -3,8 +3,48 @@
    key: 근육 작용 도감의 관절/방향. movers: 도감에서 그 작용을 가진 근육(이 모형에 있는 것만).
    state: draft = 계산은 됐고 물리치료사의 판정 전, done = 판정까지 끝남. */
 (function(G){
-const JOINTS=[['shoulder','견관절','어깨'],['scapula','견갑골','어깨뼈'],['elbow','주관절','팔꿈치']];
+// flat: 이만큼(%)까지는 "거의 그대로"로 본다. 힘줄이 길거나 움직이는 각도가 작은 관절은 같은 mm라도 %가 작게 나와서 1%로 낮춰 둔다.
+const JOINTS=[['neck','경추','목',3],['trunk','체간','몸통',1],['hip','고관절','엉덩이',3],['knee','무릎관절','슬관절',3],['ankle','발목관절','족관절',1],
+['shoulder','견관절','어깨',3],['scapula','견갑골','어깨뼈',3],['elbow','주관절','팔꿈치',3],['forearm','전완','아래팔',1],['wrist','손목관절','수관절',1]];
+// 처음 열 때 필요한 부위만 받는다. arm은 engine.js, 나머지는 chain.js로 계산한다
+const REGION={shoulder:'arm',scapula:'arm',elbow:'arm',hip:'leg',knee:'leg',ankle:'leg',forearm:'fore',wrist:'fore',neck:'spine',trunk:'spine'},FILES={arm:'model.json',leg:'regions/leg.json',fore:'regions/fore.json',spine:'regions/spine.json'};
+const NOTE={neck:'오른쪽 근육만 색으로 보여요. 목뼈 마디마다 나누어 움직이는 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 등뼈와 허리뼈가 나누어 움직이는 비율은 가정한 값이에요.'};
 const B=(id,joint,ko,lay,key,from,to,def,cam,movers,x={})=>({id,joint,ko,lay,key,from,to,def,cam,movers,state:'draft',...x});
+/* 다리·아래팔·척추. from에서 to까지 max도로 나눈다. aux: 함께 정하는 다른 관절의 자세(두 관절 근육 때문에 필요). 첫 값이 기본.
+   movers에서 뺀 것: 도감에서 굽힌 자세의 작용이거나 다른 섬유(앞·뒤, 위·아래)의 작용인 근육. */
+const C=(id,joint,ko,lay,key,from,to,max,def,cam,movers,x={})=>({id,joint,ko,lay,key,from,to,max,def,cam,movers,state:'draft',...x});
+const KNEE0=['무릎 펴고',{knee:0}],KNEE90=['무릎 90° 굽히고',{knee:90}],HIP0=['고관절 펴고',{hip:0}],HIP90=['고관절 90° 굽히고',{hip:90}],EL0=['팔꿈치 펴고',{elbow:0}],EL90=['팔꿈치 90° 굽히고',{elbow:90}],FO=['손가락 펴고',{mcp:0,pip:0,dip:0}],FC=['주먹 쥐고',{mcp:75,pip:95,dip:55}];
+const CH=[
+C('hip-flexion','hip','굴곡','허벅지를 앞으로 들기','hip/flexion',{},{hip:120},120,100,[285,6],['iliacus','psoas','rf','sart','tfl','pect','addl','addb'],{aux:[[KNEE90,[...KNEE0,80]]],aim:[-.09,-.2,.86]}),
+C('hip-extension','hip','신전','허벅지를 뒤로 뻗기','hip/extension',{},{hip:-20},20,20,[235,6],['gmax_u','gmax_l','bfl','st','sm','addh','gmed_p'],{aux:[[KNEE0,KNEE90]]}),
+C('hip-abduction','hip','외전','다리를 옆으로 벌리기','hip/abduction',{},{abd:45},45,40,[195,6],['gmed_a','gmed_p','gmin','gmax_u','tfl','sart']),
+C('hip-adduction','hip','내전','벌린 다리를 모으기','hip/adduction',{abd:40},{abd:-20},60,60,[340,6],['addl','addb','addm','addh','grac','pect','gmax_l'],{start:'다리를 40° 벌린 자세에서 시작해 반대쪽으로 20°까지'}),
+C('hip-external-rotation','hip','외회전','허벅지를 바깥으로 돌리기','hip/external rotation',{},{irot:-45},45,40,[215,6],['piri','obint','obext','qf','gmax_u','gmax_l','gmed_p','sart'],{aux:[[['고관절 펴고',{hip:0,knee:90}],['고관절 90° 굽히고',{hip:90,knee:90}]]]}),
+C('hip-internal-rotation','hip','내회전','허벅지를 안으로 돌리기','hip/internal rotation',{},{irot:45},45,40,[215,6],['gmed_a','gmin','tfl'],{aux:[[['고관절 펴고',{hip:0,knee:90}],['고관절 90° 굽히고',{hip:90,knee:90}]]]}),
+C('knee-flexion','knee','굴곡','무릎 굽히기','knee/flexion',{},{knee:135},135,120,[250,6],['bfl','bfs','st','sm','grac','sart','gcm','gcl'],{aux:[[HIP0,HIP90]]}),
+C('knee-extension','knee','신전','굽힌 무릎 펴기','knee/extension',{knee:120},{knee:0},120,120,[290,6],['rf','vl','vi','vm'],{aux:[[HIP0,HIP90]],start:'무릎을 120° 굽힌 자세에서 시작'}),
+C('ankle-dorsiflexion','ankle','배측굴곡','발등을 위로 당기기','ankle/dorsiflexion',{},{ank:20},20,20,[270,6],['ta','ehl','edl','pt'],{aux:[[KNEE0,KNEE90]]}),
+C('ankle-plantarflexion','ankle','저측굴곡','발끝을 아래로 밀기','ankle/plantarflexion',{},{ank:-50},50,45,[270,6],['gcm','gcl','sol','tp','fdl','fhl','pl','pb'],{aux:[[KNEE0,KNEE90]]}),
+C('ankle-inversion','ankle','내번','발바닥을 안쪽으로 돌리기','subtalar/inversion',{},{inv:30},30,30,[330,8],['tp','ta']),
+C('ankle-eversion','ankle','외번','발바닥을 바깥으로 돌리기','subtalar/eversion',{},{inv:-15},15,15,[300,8],['pl','pb','pt']),
+C('forearm-pronation','forearm','회내','손바닥을 아래로 돌리기','radioulnar/pronation',{pron:75},{pron:150},75,75,[330,16],['pt','pq'],{aux:[[EL90,EL0]],start:'엄지가 위를 보는 중간 자세에서 시작'}),
+C('forearm-supination','forearm','회외','손바닥을 위로 돌리기','radioulnar/supination',{pron:75},{pron:0},75,75,[230,16],['supi','bicr'],{aux:[[EL90,EL0]],start:'엄지가 위를 보는 중간 자세에서 시작'}),
+C('wrist-flexion','wrist','굴곡','손바닥 쪽으로 굽히기','wrist/flexion',{},{wr:80},80,70,[290,6],['fcr','fcu','pal','fds'],{aux:[[FO,FC],[EL0,EL90]]}),
+C('wrist-extension','wrist','신전','손등 쪽으로 젖히기','wrist/extension',{},{wr:-70},70,60,[250,6],['ecrl','ecrb','ecu','ed'],{aux:[[FO,FC],[EL0,EL90]]}),
+C('wrist-radial-deviation','wrist','요측편위','엄지 쪽으로 기울이기','wrist/radial deviation',{},{rad:20},20,20,[190,6],['fcr','ecrl','ecrb','apl']),
+C('wrist-ulnar-deviation','wrist','척측편위','새끼손가락 쪽으로 기울이기','wrist/ulnar deviation',{},{rad:-30},30,30,[190,6],['fcu','ecu']),
+C('neck-flexion','neck','굴곡','고개 숙이기','cervical/flexion',{},{nf:45},45,45,[250,6],['scm','lcol','lcap']),
+C('neck-extension','neck','신전','고개 젖히기','cervical/extension',{},{nf:-45},45,45,[270,6],['spcap','spcol','sscol','lgcap','lgcol','mfcol']),
+C('neck-side-bending-right','neck','오른쪽 측굴','오른쪽으로 기울이기','cervical/lateral flexion',{},{nl:45},45,40,[200,6],['scm','sca','scm2','scp','lev','trap_u','spcap','lgcap','lgcol']),
+C('neck-side-bending-left','neck','왼쪽 측굴','왼쪽으로 기울이기','',{},{nl:-45},45,40,[240,6],[]),
+C('neck-rotation-right','neck','오른쪽 회전','오른쪽 돌아보기','cervical/ipsilateral rotation',{},{nr:60},60,60,[200,8],['spcap','spcol','lgcap']),
+C('neck-rotation-left','neck','왼쪽 회전','왼쪽 돌아보기','cervical/contralateral rotation',{},{nr:-60},60,60,[270,8],['scm','trap_u','sscol','mfcol']),
+C('trunk-flexion','trunk','굴곡','허리 숙이기','spine/flexion',{},{lf:52,tf:18},70,60,[270,6],['ra','eo','io'],{aim:[0,-.14,1.14]}),
+C('trunk-extension','trunk','신전','허리 젖히기','spine/extension',{},{lf:-18,tf:-7},25,25,[235,6],['icl','ict','lgt','spt','sst','mfl','mft','ql']),
+C('trunk-side-bending-right','trunk','오른쪽 측굴','오른쪽으로 기울이기','spine/lateral flexion',{},{ll:27,tl:8},35,30,[190,6],['ql','eo','io','icl','lgt']),
+C('trunk-side-bending-left','trunk','왼쪽 측굴','왼쪽으로 기울이기','',{},{ll:-27,tl:-8},35,30,[215,6],[]),
+C('trunk-rotation-right','trunk','오른쪽 회전','오른쪽으로 몸통 돌리기','spine/ipsilateral rotation',{},{lr:28,tr:12},40,40,[325,8],['io']),
+C('trunk-rotation-left','trunk','왼쪽 회전','왼쪽으로 몸통 돌리기','spine/contralateral rotation',{},{lr:-28,tr:-12},40,40,[325,8],['eo','mfl','mft','sst'])];
 // from/to의 숫자 자세 사이를 0..max도로 나눈다. 각도 표시는 k축의 값
 const LIST=[
 B('shoulder-flexion','shoulder','굴곡','팔을 앞으로 들기','glenohumeral/flexion',{},{elev:160},150,[222,6],['pmaj_c','delt_a','cbr','bic_l','bic_s'],{k:'elev'}),
@@ -24,7 +64,8 @@ B('scapula-downward-rotation','scapula','하방회전','위로 돌아간 어깨�
 B('scapula-posterior-tilt','scapula','후방경사','어깨뼈 위쪽을 뒤로 젖히기','scapulothoracic/posterior tilt',{},{tilt:20},20,[318,8,1.4],[],{k:'tilt'}),
 B('scapula-anterior-tilt','scapula','전방경사','어깨뼈 위쪽을 앞으로 숙이기','scapulothoracic/anterior tilt',{},{tilt:-20},20,[318,8,1.4],['pmin'],{k:'tilt'}),
 B('elbow-flexion','elbow','굴곡','팔꿈치 굽히기','elbow/flexion',{},{elbow:135},120,[250,6,1.25],['bic_l','bic_s','bra'],{k:'elbow'}),
-B('elbow-extension','elbow','신전','굽힌 팔꿈치 펴기','elbow/extension',{elbow:120},{elbow:0},120,[232,6,1.25],['tri_o','tri_lat','tri_med'],{k:'elbow',start:'팔꿈치를 120° 굽힌 자세에서 시작'})];
+B('elbow-extension','elbow','신전','굽힌 팔꿈치 펴기','elbow/extension',{elbow:120},{elbow:0},120,[232,6,1.25],['tri_o','tri_lat','tri_med'],{k:'elbow',start:'팔꿈치를 120° 굽힌 자세에서 시작'}),
+...CH];
 // 도감과 어긋나는 곳에 붙이는 설명. 원인은 모두 추정이다.
 const WHY={
 'shoulder-extension/lat':'갈래에 따라 늘어나기도 하고 짧아지기도 해서 평균이 0에 가까워요. 앞으로 든 팔을 되돌리는 동안에는 모든 갈래가 짧아져요.',
@@ -34,18 +75,43 @@ const WHY={
 'shoulder-horizontal-abduction/infra':'두 갈래는 짧아지고 두 갈래는 늘어나서 평균이 0에 가까워요.',
 'scapula-depression/trap_l':'내린 각도가 12°로 작고, 갈래마다 방향이 달라요.',
 'scapula-upward-rotation/trap_l':'두 갈래는 짧아지는데 한 갈래가 크게 늘어나서 평균이 0에 가까워요. 어깨뼈 회전축 가까이에 붙는 근육이라 축 위치에 민감해요.',
-'scapula-anterior-tilt/pmin':'부리돌기가 이 모형의 기울임 축 바로 아래에 있어, 앞으로 숙여도 거의 움직이지 않아요. 축 위치를 다시 봐야 해요.'};
+'scapula-anterior-tilt/pmin':'부리돌기가 이 모형의 기울임 축 바로 아래에 있어, 앞으로 숙여도 거의 움직이지 않아요. 축 위치를 다시 봐야 해요.',
+'hip-extension/sm':'짧아지지만 신전 각도가 20°로 작아 기준에 조금 못 미쳐요.',
+'hip-extension/addh':'중립 자세에서는 힘줄이 고관절 축 바로 아래를 지나요. 굽힌 자세에서 펼 때는 더 짧아져요.',
+'hip-external-rotation/sart':'돌림축 가까이를 지나서 변화가 작아요.',
+'hip-internal-rotation/gmed_a':'큰돌기를 곧은 줄로 지나게 그려서, 중립 자세에서는 외회전 쪽으로 나오는 것 같아요. 고관절을 90° 굽힌 자세와 견주어 보세요.',
+'hip-internal-rotation/gmin':'중둔근 전방섬유와 같은 이유로 보여요. 먼저 고칠 곳이에요.',
+'hip-internal-rotation/tfl':'돌림축 가까이를 지나서 변화가 작아요.',
+'ankle-plantarflexion/tp':'짧아지지만 발목 축에 가깝고 힘줄이 길어서 %가 작아요.',
+'ankle-inversion/ta':'이 모형의 내번 축 바로 가까이를 지나요. 축 위치에 민감한 곳이에요.',
+'wrist-radial-deviation/fcr':'짧아지지만 손목 축 가까이를 지나서 변화가 작아요.',
+'neck-rotation-right/lgcap':'한 갈래는 짧아지고 한 갈래는 길어져서 평균이 0에 가까워요.',
+'neck-rotation-left/mfcol':'갈래가 짧고 목뼈 마디마다 나눈 회전 비율에 민감해요.',
+'trunk-rotation-left/mfl':'허리뼈의 회전 각도가 작아서 변화도 작아요.',
+'trunk-rotation-left/mft':'갈래마다 방향이 갈리고 변화가 작아요. 등뼈 마디마다 나눈 회전 비율에 민감해요.',
+'trunk-rotation-left/sst':'짧아지지만 기준에 조금 못 미쳐요.'};
+// 몸통 움직임에서 목 근육은 따지지 않는다(빗장뼈와 어깨뼈를 T5에 묶어 둔 탓에 생기는 가짜 변화를 막는다)
+const SKIP={trunk:new Set('scm sca scm2 scp lcol lcap spcap spcol sscol lgcap lgcol mfcol rcpm oci trap_u lev'.split(' '))};
 // 서로 반대인 움직임. 둘 다 같은 방향으로 변하는 근육은 모형을 의심해 볼 곳이다
-const PAIRS=[['shoulder-external-rotation','shoulder-internal-rotation'],['shoulder-flexion','shoulder-extension'],['scapula-elevation','scapula-depression'],['scapula-protraction','scapula-retraction'],['scapula-posterior-tilt','scapula-anterior-tilt']];
-// 시작 자세에서 deg도 움직인 자세
-function poseOf(mv,deg,fix){const N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to},k=mv.k,s=Math.sign(b[k]-a[k]);return{a:{...a,fix:fix?1:0},p:{...b,[k]:a[k]+s*deg,fix:fix?1:0}}}
-const maxOf=mv=>{const N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to};return Math.abs(b[mv.k]-a[mv.k])};
-const memo=new Map();
-function base(M,mv,fix){const k=mv.id+(fix?1:0);if(!memo.has(k))memo.set(k,M.lengths(poseOf(mv,0,fix).a).map(r=>r.st.map(s=>s.L)));return memo.get(k)}
+const PAIRS=[['shoulder-external-rotation','shoulder-internal-rotation'],['shoulder-flexion','shoulder-extension'],['scapula-elevation','scapula-depression'],['scapula-protraction','scapula-retraction'],['scapula-posterior-tilt','scapula-anterior-tilt'],
+['hip-flexion','hip-extension'],['hip-external-rotation','hip-internal-rotation'],['ankle-dorsiflexion','ankle-plantarflexion'],['ankle-inversion','ankle-eversion'],['forearm-pronation','forearm-supination'],['wrist-flexion','wrist-extension'],['wrist-radial-deviation','wrist-ulnar-deviation'],
+['neck-flexion','neck-extension'],['neck-side-bending-right','neck-side-bending-left'],['neck-rotation-right','neck-rotation-left'],['trunk-flexion','trunk-extension'],['trunk-side-bending-right','trunk-side-bending-left'],['trunk-rotation-right','trunk-rotation-left']];
+const FLATS=Object.fromEntries(JOINTS.map(j=>[j[0],j[3]])),flat=mv=>FLATS[mv.joint],region=mv=>REGION[mv.joint];
+// opt.fix: 어깨뼈를 멈춤(팔), opt.ax: aux마다 고른 번호
+const auxOf=(mv,ax)=>(mv.aux||[]).map((g,i)=>g[(ax&&ax[i])||0]);
+// 시작 자세(a)와 거기서 deg도 움직인 자세(p)
+function poseOf(mv,deg,opt={}){
+ if(mv.max){const ex=Object.assign({},...auxOf(mv,opt.ax).map(o=>o[1])),t=deg/mv.max,p={...ex},a={...ex,...mv.from};for(const k of new Set([...Object.keys(mv.from),...Object.keys(mv.to)])){const x=mv.from[k]||0,y=mv.to[k]||0;a[k]=x;p[k]=x+(y-x)*t}return{a,p}}
+ const fix=opt.fix?1:0,N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to},k=mv.k,s=Math.sign(b[k]-a[k]);return{a:{...a,fix},p:{...b,[k]:a[k]+s*deg,fix}}}
+const maxOf=(mv,opt={})=>{if(mv.max)return Math.min(mv.max,...auxOf(mv,opt.ax).map(o=>o[2]||999));const N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to},m=Math.abs(b[mv.k]-a[mv.k]);return opt.fix?Math.min(FIXMAX,m):m};
+const FIXMAX=90,memo=new Map();
+function base(M,mv,opt){const k=mv.id+(opt.fix?1:0)+(opt.ax||'');if(!memo.has(k))memo.set(k,M.lengths(poseOf(mv,0,opt).a).map(r=>r.st.map(s=>s.L)));return memo.get(k)}
 // 근육별 길이 변화(%): 시작 자세 기준
-function run(M,mv,deg,fix,only){const B0=base(M,mv,fix),q=poseOf(mv,deg,fix).p,R=M.lengths(q,only);return R.map((r,i)=>{if(!r)return null;const d=r.st.map((s,j)=>(s.L/B0[i][j]-1)*100);r.st.forEach((s,j)=>s.d=d[j]);r.mm=r.st.reduce((t,s,j)=>t+s.L-B0[i][j],0)/d.length*1000;r.mean=d.reduce((a,b)=>a+b,0)/d.length;r.min=Math.min(...d);r.max=Math.max(...d);return r})}
-// 갈래가 서로 반대로 변하면 평균만으로 말하지 않는다
-const mixed=r=>r.min<=-3&&r.max>=3;
-const verdict=r=>r.mean<=-3?'ok':r.mean<3?(mixed(r)?'mix':'small'):'opp';
-G.Movements={JOINTS,LIST,WHY,poseOf,maxOf,run,verdict,mixed,PAIRS,FLAT:3,FIXMAX:90};
+function run(M,mv,deg,opt={},only){const B0=base(M,mv,opt),q=poseOf(mv,deg,opt).p,R=M.lengths(q,only);return R.map((r,i)=>{if(!r)return null;const no=SKIP[mv.joint]&&SKIP[mv.joint].has(r.id);if(no)r.st.forEach((s,j)=>s.L=B0[i][j]);const d=r.st.map((s,j)=>(s.L/B0[i][j]-1)*100);r.st.forEach((s,j)=>s.d=d[j]);r.mm=r.st.reduce((t,s,j)=>t+s.L-B0[i][j],0)/d.length*1000;r.mean=d.reduce((a,b)=>a+b,0)/d.length;r.min=Math.min(...d);r.max=Math.max(...d);return r})}
+// 함께 정한 다른 관절의 자세만으로 이미 달라진 길이(%): 해부학 자세 기준. 두 관절 근육을 견줄 때 쓴다
+function pre(M,mv,opt={}){if(!mv.aux)return null;const k='pre'+mv.id+(opt.ax||'');if(!memo.has(k))memo.set(k,Object.fromEntries(M.lengths(Object.assign({},...auxOf(mv,opt.ax).map(o=>o[1]))).map(r=>[r.id,r.mean])));return memo.get(k)}
+// 갈래가 서로 반대로 변하면 평균만으로 말하지 않는다. f = 그 관절의 "거의 그대로" 폭
+const mixed=(r,f=3)=>r.min<=-f&&r.max>=f;
+const verdict=(r,f=3)=>r.mean<=-f?'ok':r.mean<f?(mixed(r,f)?'mix':'small'):'opp';
+G.Movements={JOINTS,LIST,WHY,NOTE,REGION,FILES,region,flat,poseOf,maxOf,run,pre,verdict,mixed,PAIRS,FIXMAX};
 })(typeof window!=='undefined'?window:globalThis);

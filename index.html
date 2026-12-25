@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>움직임 연결 도감 견본</title>
-<meta name="description" content="견관절 굴곡, 견갑골 후방경사, 팔꿈치 굽힘처럼 관절 움직임을 고르면 어느 근육이 얼마나 길어지고 짧아지는지 3D 모형으로 보여 주는 개발 중인 견본.">
+<meta name="description" content="견관절 굴곡, 고관절 외회전, 경추 회전처럼 관절 움직임을 고르면 어느 근육이 얼마나 길어지고 짧아지는지 3D 모형으로 보여 주는 개발 중인 견본.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -42,15 +42,17 @@ h3{font-size:17px;margin:0 0 8px;font-weight:700}
 .ctl small{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--soft);font-size:13px;margin:-5px 0 6px}
 .chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.chk input{width:22px;height:22px;accent-color:var(--key);flex:none}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650;color:var(--soft)}details summary::before{content:"+";width:22px;font-size:20px}details[open] summary::before{content:"−"}
-.bar{display:grid;grid-template-columns:minmax(0,9.8em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;width:100%;text-align:start;border:0;border-radius:8px;padding:3px 8px;min-height:40px;line-height:1.25}
+.bar{display:grid;grid-template-columns:minmax(0,9.8em) minmax(0,1fr) 3.9em;gap:10px;align-items:center;width:100%;text-align:start;border:0;border-radius:8px;padding:3px 8px;min-height:40px;line-height:1.25}
 .bar:hover{background:#ffffff10}.bar[aria-pressed=true]{background:#ffc93326;color:var(--ink);box-shadow:inset 0 0 0 2px var(--key)}
-.bar b{font-variant-numeric:tabular-nums;text-align:end}
+.bar b{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:end}
 .bar span:first-child{font-size:15px}
 .tr{position:relative;height:16px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--line) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
 .tr i{position:absolute;top:2px;bottom:2px;border-radius:3px}
 .tr u{position:absolute;top:7px;height:2px;background:var(--ink);opacity:.75}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:12px}.seg button{border:0;border-radius:9px;min-height:44px;padding:6px 8px}
-.btns.two button{font-size:15px}
+.btns.two{margin-top:4px}.btns.two button{font-size:15px;flex:1}
+#jo{grid-auto-flow:row;grid-template-columns:repeat(5,1fr);gap:4px}#jo button{padding:5px 2px;line-height:1.3;font-size:15px}
+.cts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;border-radius:14px;overflow:hidden}.ct{background:var(--deep);padding:14px 18px}.ct b,.ct span{display:block}
 .lay{color:var(--soft);margin:0}
 .sub{display:block;color:var(--soft);font-size:13px}
 .open{background:var(--bg);border-radius:12px;margin:2px 0 8px;padding:4px 14px 12px;display:grid;gap:8px}.open p{margin:0}
@@ -89,19 +91,20 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
 </style></head><body>
 <header><h1>움직임 연결 도감 견본</h1><nav aria-label="화면"><a href="#move">움직여 보기</a><a href="#check">계산 확인</a><a href="#chain">먼 부위 연결</a><a href="#plan">개발 순서</a></nav></header>
 <section id="move">
- <div class="stage" id="stage"><div class="top"><h2 id="head" aria-live="polite">어깨 모형을 불러오는 중이에요</h2><p id="sub"></p><div class="key"><span><i style="background:#2f9eff"></i>길어짐</span><span><i style="background:#ff6b29"></i>짧아짐</span><span><i style="background:#cc998a"></i>거의 그대로</span></div></div><div id="load"></div>
+ <div class="stage" id="stage"><div class="top"><h2 id="head" aria-live="polite">모형을 불러오는 중이에요</h2><p id="sub"></p><div class="key"><span><i style="background:#2f9eff"></i>길어짐</span><span><i style="background:#ff6b29"></i>짧아짐</span><span><i style="background:#cc998a"></i>거의 그대로</span></div></div><div id="load"></div>
  <div class="views" id="views"></div></div>
  <div class="side">
   <div><div class="seg" id="jo" role="group" aria-label="관절"></div><div class="btns" id="mv" role="group" aria-label="움직임"></div></div>
   <div class="ctl" id="ctl"></div>
   <div id="lists"></div>
-  <p class="soft sm">%는 움직임을 시작할 때와 비교한 길이예요. 막대는 갈래 평균, 흰 선은 갈래마다 다른 범위예요. 3% 안쪽은 "거의 그대로"로 봐요.</p>
+  <p class="soft sm">%는 움직임을 시작할 때와 비교한 길이예요. "시작부터 짧음"은 함께 정한 다른 관절 때문에 해부학 자세보다 짧은 채로 시작한다는 뜻이에요. 막대는 갈래 평균, 흰 선은 갈래마다 다른 범위예요. 3% 안쪽은 "거의 그대로"로 봐요. 힘줄이 길거나 조금만 움직이는 체간, 발목, 전완, 손목은 1%로 봐요.</p>
   <p class="soft sm">개발 중인 견본이에요. 근육 살의 모양은 설명용이고, 숫자는 부착점 사이의 가장 짧은 길로 계산해요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
  </div>
 </section>
 <section id="check"><div class="page">
  <h2 id="vh">움직임마다 주동근이 짧아지는지 봤어요</h2>
  <p>어떤 움직임을 만드는 근육은 그 움직임에서 짧아져야 맞아요. 그래서 근육 작용 도감에 적힌 작용과 이 모형의 계산을 견주었어요. 숫자는 이 페이지가 지금 계산한 값이에요.</p>
+ <h3>관절별로 도감과 맞은 수</h3><div class="cts" id="jt"></div>
  <h3>물리치료사의 판정이 필요한 곳</h3><div class="rows" id="mis"></div>
  <h3>반대 움직임인데 같은 쪽으로 변한 근육</h3><p class="soft">한쪽으로 움직일 때 길어지면 반대쪽에서는 대개 짧아져요. 아래 근육은 양쪽에서 같은 방향으로 나와서, 실제로 그런지 모형의 축이 틀린 건지 봐야 해요.</p><div class="rows" id="pair"></div>
  <h3>움직임별 주동근 전체</h3><div class="rows" id="vt"></div>
@@ -111,7 +114,10 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
   <div class="row"><h4>길이는 힘이 아니에요</h4><p>길어지면서 힘을 쓰는 근육도 있어요. 이 화면은 어느 근육이 일하는지는 계산하지 않아요.</p></div>
   <div class="row"><h4>한 사람의 모형이에요</h4><p>뼈 모양과 부착점은 모형 하나의 값이에요. 퍼센트의 크기보다 방향과 순서를 보세요.</p></div>
   <div class="row"><h4>힘줄까지 합친 길이예요</h4><p>근육 살만의 늘어남은 더 클 수 있어요. 마디(근절) 길이나 당기는 느낌은 알 수 없어요.</p></div>
-  <div class="row"><h4>아직 약한 곳</h4><p>팔꿈치를 80° 넘게 굽힐 때 삼두근 내측두·외측두 값이, 내회전에서 소원근 값이 각도에 따라 몇 % 튈 수 있어요. 팔을 옆으로 120° 넘게 드는 자세는 값이 흔들려서 뺐어요. 몸통과 아래팔 돌림은 움직이지 않아요.</p></div>
+  <div class="row"><h4>아직 약한 곳</h4><p>팔꿈치를 80° 넘게 굽힐 때 삼두근 내측두·외측두 값이, 내회전에서 소원근 값이 각도에 따라 몇 % 튈 수 있어요. 팔을 옆으로 120° 넘게 드는 자세는 값이 흔들려서 뺐어요. </p></div>
+  <div class="row"><h4>척추의 마디별 비율은 가정이에요</h4><p>목, 등, 허리뼈가 몇 도씩 나누어 움직이는지는 그림이 자연스럽도록 정한 값이고 논문 값이 아니에요. 갈비뼈와 배 근육은 등뼈 높이에 묶어 두었고, 허리를 숙일 때 배가 눌리는 것은 계산하지 않아요.</p></div>
+  <div class="row"><h4>다리, 아래팔, 척추는 더 단순하게 계산해요</h4><p>근육 가닥이 관절을 감아 도는 길을 미리 정해 두고, 뼈가 움직이면 따라가게 했어요. 어깨처럼 매번 가장 짧은 길을 찾지는 않아요. 관절은 한 점을 중심으로 돌아요.</p></div>
+  <div class="row"><h4>그림이 어색한 곳</h4><p>전완을 끝까지 회내할 때 폄근 살이 구겨져 보이고, 팔꿈치를 굽히면 상완요골근이 뼈에서 떠 보여요. 주먹을 쥐면 힘줄 끝이 손가락에서 조금 벌어져요. 숫자가 아니라 그림의 문제예요.</p></div>
  </div><p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
 </div></section>
 <section id="chain"><div class="page">
@@ -130,8 +136,10 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
  <h3>근육 작용 도감과 이어 쓰기</h3><div class="rows" id="rp"></div>
  <h3>자료 구조</h3>
  <p>계산하는 값과 근거로 매기는 값을 파일부터 나눠요. 화면에서도 색 채움은 계산, 점선은 연결로 구분해요.</p>
-<pre>model.json      3D 원본에서 뽑은 뼈, 근육, 계산용 가닥 (CC BY-SA 4.0)
-engine.js       자세 → 뼈 위치 → 근육 길이
+<pre>model.json      어깨·팔꿈치의 뼈, 근육, 계산용 가닥 (CC BY-SA 4.0)
+regions/        다리, 아래팔·손, 척추의 같은 자료. 고를 때만 받아요
+engine.js       어깨·팔꿈치: 자세 → 뼈 위치 → 근육 길이
+chain.js        다리, 아래팔·손, 척추: 같은 일을 하는 단순한 계산
 movements.js    { id: "shoulder-flexion", joint: "shoulder", ko: "굴곡",
                   lay: "팔을 앞으로 들기", key: "glenohumeral/flexion",
                   from: {}, to: { elev: 160 }, movers: ["delt_a", ...],
@@ -141,5 +149,5 @@ checks/         주동근 방향, 값이 튀는 곳, 반대 움직임 검사</pr
 <p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
 
 </div></section>
-<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="movements.js"></script><script src="view.js"></script><script src="content.js"></script><script src="app.js"></script>
+<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="chain.js"></script><script src="movements.js"></script><script src="view.js"></script><script src="content.js"></script><script src="app.js"></script>
 </body></html>
