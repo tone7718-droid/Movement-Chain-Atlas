@@ -3,6 +3,7 @@
  "model": "model.json",
  "muscles": ["bic_l", "bic_s"],
  "movement": {"from": {}, "to": {"elev": 90}, "steps": 60},
+ "tendon": {"mm": {"bic_l": [100, 65], "bic_s": [60, 65]}, "source": ["긴갈래 이는곳: PubMed 초록에서 확인. 이는곳~근육힘줄이음부 평균 98.5mm(Denard 2012, 10.1016/j.arthro.2012.04.143), 104.1mm(Kovack 2014, 10.1177/2325967114522198). 138mm로 잰 연구도 있음(Hussain 2015, 10.1007/s00167-014-2909-5). 100mm로 정함.", "짧은갈래 이는곳: 순수한 힘줄 길이를 잰 연구를 못 찾음. 60mm는 추정.", "닿는곳: MRI 평균 65.2mm(Boyle 2022, 10.1016/j.jse.2021.11.015, 초록)."]},
  "timeline": {"fps": 30, "frames": 150, "hold_start": 7, "hold_end": 15},
  "camera": {"dir": [-1, -0.6, 0.12], "target": [-0.15, -0.1, 1.25], "at": [0.56, 0.45], "width": 0.98, "fade_top": [-0.2, -0.1], "fade_bottom": [0.86, 0.95]},
  "bones": [{"i": 0, "name": "등뼈"}, {"i": 1, "name": "갈비뼈"}, {"i": 5, "name": "빗장뼈", "moving": true}, {"i": 6, "name": "어깨뼈", "moving": true}, {"i": 7, "name": "위팔뼈", "moving": true}, {"i": 8, "name": "아래팔뼈", "moving": true}, {"i": 9, "name": "손뼈", "moving": true}],

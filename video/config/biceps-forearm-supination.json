@@ -3,6 +3,7 @@
  "model": "regions/fore.json",
  "muscles": ["bicr"],
  "movement": {"from": {"elbow": 90, "pron": 150}, "to": {"pron": 0}, "steps": 60},
+ "tendon": {"mm": {"bicr": [100, 65]}, "source": ["긴갈래 이는곳: PubMed 초록에서 확인. 이는곳~근육힘줄이음부 평균 98.5mm(Denard 2012, 10.1016/j.arthro.2012.04.143), 104.1mm(Kovack 2014, 10.1177/2325967114522198). 138mm로 잰 연구도 있음(Hussain 2015, 10.1007/s00167-014-2909-5). 100mm로 정함. 이 모형의 가닥 2개는 모두 긴갈래.", "닿는곳: MRI 평균 65.2mm(Boyle 2022, 10.1016/j.jse.2021.11.015, 초록)."]},
  "timeline": {"fps": 30, "frames": 150, "hold_start": 7, "hold_end": 15},
  "camera": {"dir": [-0.75, -1, 0.45], "target": [-0.2, -0.08, 1.19], "at": [0.68, 0.5], "width": 0.66, "fade_top": [-0.2, -0.1], "fade_bottom": [0.86, 0.95]},
  "bones": [{"i": 0, "name": "위팔뼈·어깨뼈·빗장뼈"}, {"i": 1, "name": "자뼈"}, {"i": 2, "name": "노뼈", "moving": true}, {"i": 3, "name": "손목·손바닥뼈", "moving": true}, {"i": 4, "name": "손가락뼈", "moving": true}, {"i": 5, "name": "손가락뼈", "moving": true}, {"i": 6, "name": "손가락뼈", "moving": true}, {"i": 7, "name": "손가락뼈", "moving": true}, {"i": 8, "name": "손가락뼈", "moving": true}, {"i": 9, "name": "손가락뼈", "moving": true}, {"i": 10, "name": "손가락뼈", "moving": true}, {"i": 11, "name": "손가락뼈", "moving": true}, {"i": 12, "name": "손가락뼈", "moving": true}, {"i": 13, "name": "손가락뼈", "moving": true}, {"i": 14, "name": "손가락뼈", "moving": true}, {"i": 15, "name": "손가락뼈", "moving": true}],

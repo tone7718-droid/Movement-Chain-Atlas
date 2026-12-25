@@ -4,6 +4,7 @@
  "muscles": ["gmed_a", "gmed_m", "gmed_p", "gmin_a", "gmin_p"],
  "join": [["gmed_a", "gmed_m", "gmed_p"], ["gmin_a", "gmin_p"]],
  "movement": {"from": {}, "to": {"abd": 40}, "steps": 60},
+ "tendon": {"mm": {"gmed_a": [0, 25], "gmed_m": [0, 25], "gmed_p": [0, 25], "gmin_a": [0, 25], "gmin_p": [0, 25]}, "source": ["이는곳: 볼기뼈 바깥면에 살로 붙는다고 보고 0.", "닿는곳: 중둔근과 소둔근에 먼쪽 힘줄이 있다는 것은 확인(Flack 2014, 10.1002/ca.22248, 초록). 길이를 잰 값은 못 찾아 25mm는 추정."]},
  "timeline": {"fps": 30, "frames": 150, "hold_start": 7, "hold_end": 15},
  "camera": {"dir": [-1, 1, 0.12], "target": [-0.1, 0.02, 0.86], "at": [0.66, 0.42], "width": 0.6, "fade_top": [-0.2, -0.1], "fade_bottom": [0.8, 0.9]},
  "bones": [{"i": 0, "name": "골반"}, {"i": 1, "name": "넙다리뼈", "moving": true}, {"i": 3, "name": "무릎뼈", "moving": true}, {"i": 4, "name": "정강뼈·종아리뼈", "moving": true}],

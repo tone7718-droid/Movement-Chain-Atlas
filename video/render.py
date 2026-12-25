@@ -14,7 +14,7 @@ P=ctypes.POINTER; fp=lambda a:a.ctypes.data_as(P(ctypes.c_float)); ip=lambda a:a
 def lib():
     so=os.path.join(os.environ.get('TMPDIR','/tmp'),f'shade-{os.getuid()}.so'); src=HERE+'/shade.c'
     if not os.path.exists(so) or os.path.getmtime(so)<os.path.getmtime(src): subprocess.check_call(['gcc','-O3','-march=native','-ffast-math','-shared','-fPIC',src,'-o',so,'-lm'])
-    return ctypes.CDLL(so)
+    L=ctypes.CDLL(so); f=ctypes.c_float; L.shade_set_tendon.argtypes=[f,f]; L.shade_set_tendon.restype=None; L.shade_tendon_range.argtypes=[ctypes.c_int]*2+[f,f]; return L
 def unpack(m): d=lambda k:np.frombuffer(base64.b64decode(m[k]),'<u2').reshape(-1,3); return d('v')*m['s']+np.array(m['o']),d('f').astype(np.int32)
 def unit(x): return x/(np.linalg.norm(x,axis=-1,keepdims=True)+1e-12)
 def normals(v,f):
@@ -57,6 +57,11 @@ class Scene:
         cam=C['camera']; z=unit(np.array(cam['dir'],float)); x=unit(np.cross([0,0,1],z)); S.R=np.stack([x,np.cross(z,x),z]); S.field()
         # 덧그림(inset): 겉 근육을 걷어 낸 같은 자세. 시점은 같고 자리와 확대만 다르다
         x=C.get('inset'); S.cams=[C['camera']]+([{**C['camera'],**x['camera']}] if x else []); S.hide=[[],x['hide'] if x else []]
+        # 힘줄(tendon.mm): 근육마다 [이는곳, 닿는곳]의 길이(mm). 적지 않은 끝은 0이라 살로 바로 붙는다. 가닥 위의 비율 u로 바꿔 shade.c에 넘긴다
+        t=C.get('tendon',{}).get('mm',{}); assert set(t)<=set(S.pose['ids']),'힘줄 설정에 없는 근육'; S.ten=[S.tendon(i,*t.get(i,(0,0))) for i in S.pose['ids']]
+    def tendon(S,i,a,b):
+        R=[np.array(r) for r in S.pose['rest'][S.pose['ids'].index(i)]]; f=lambda r,x:float(np.interp(x/1000,np.r_[0,np.cumsum(np.linalg.norm(np.diff(r,axis=0),axis=1))],np.linspace(0,1,len(r))))
+        return [np.mean([f(r,a) for r in R]),np.mean([f(r[::-1],b) for r in R])]
     def field(S,h=.003):
         nd=np.concatenate([m['nd'] for m in S.mus]); tg=np.concatenate([np.gradient(m['nd'][m['sk']==j],axis=0) for m in S.mus for j in range(m['sk'].max()+1)]); tg=unit(tg)
         v=np.concatenate([m['v'] for m in S.mus]); S.go=(v.min(0)-.01).astype(np.float32); S.gn=(np.ceil((v.max(0)+.01-S.go)/h)+1).astype(np.int32); S.gh=h
@@ -111,12 +116,13 @@ class Scene:
     def strain(S,m,k,i): return m['ws']@np.array([s['d'] for q in m['ks'] for s in S.fr[i]['st'][q]])
     def xy(S,p,N=W,view=0): c=S.cams[view]; q=(np.asarray(p)-np.array(c['target']))@S.R.T; return np.stack([N*(c['at'][0]+q[...,0]/c['width']),N*(c['at'][1]-q[...,1]/c['width']),q[...,2]*N/c['width']],-1)
     def draw(S,i,N,view=0):
-        V=[];T=[];K=[];o=0
+        V=[];T=[];K=[];o=0; S.L.shade_set_tendon(0,0)
         def put(p,f,rest,u,col,k):
             nonlocal o; n=normals(p,f)@S.R.T; n[:,1]*=-1; V.append(np.c_[S.xy(p,N,view),n,rest,u,col]); T.append(f+o); K.append(np.full(len(f),k)); o+=len(p)
         for b in S.bones: put(S.bone(b,i),b['f'],b['v'],np.zeros(len(b['v'])),np.tile(MOVE if b.get('moving') else BONE,(len(b['v']),1)),0)
         for k,m in enumerate(S.mus):
-            if S.pose['ids'][k] not in S.hide[view]: put(S.muscle(m,k,i),m['f'],m['v'],m['u'],cmap(S.strain(m,k,i),S.ck),1)
+            if S.pose['ids'][k] in S.hide[view]: continue
+            r=sum(map(len,T)); assert S.L.shade_tendon_range(r,r+len(m['f']),*S.ten[k])==0; put(S.muscle(m,k,i),m['f'],m['v'],m['u'],cmap(S.strain(m,k,i),S.ck),1)
         V=np.concatenate(V).astype(np.float32); T=np.concatenate(T).astype(np.int32); K=np.concatenate(K).astype(np.int32); im=np.empty((N,N,3),np.uint8); z=np.empty((N,N),np.float32); ids=np.empty((N,N),np.int32); c=S.cams[view]; fd=np.array([*c['fade_top'],*c['fade_bottom']],np.float32)
         S.L.draw(N,len(T),fp(V),ip(T),ip(K),fp(S.fld),ip(S.gn),fp(S.go),ctypes.c_float(S.gh),fp(fd),im.ctypes.data_as(ctypes.c_void_p),fp(z),ip(ids)); return im,z
     def track(S):

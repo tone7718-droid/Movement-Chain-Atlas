@@ -3,6 +3,7 @@
  "model": "regions/leg.json",
  "muscles": ["piri"],
  "movement": {"from": {"hip": 90, "knee": 90}, "to": {"abd": 35}, "steps": 60},
+ "tendon": {"mm": {"piri": [0, 25]}, "source": ["이는곳: 엉치뼈 앞면에 살로 붙는다고 보고 0.", "닿는곳: 큰돌기에 힘줄로 붙는 것은 확인(Windisch 2007, 10.1007/s00276-006-0169-x, 초록). 초록에 힘줄 길이가 없어 25mm는 추정."]},
  "timeline": {"fps": 30, "frames": 150, "hold_start": 7, "hold_end": 15},
  "camera": {"dir": [-0.3, 1, 0.62], "target": [-0.09, 0.0, 0.88], "at": [0.57, 0.5], "width": 0.94, "fade_top": [-0.2, -0.1], "fade_bottom": [0.86, 0.95]},
  "bones": [{"i": 0, "name": "골반"}, {"i": 1, "name": "넙다리뼈", "moving": true}, {"i": 3, "name": "무릎뼈", "moving": true}, {"i": 4, "name": "정강뼈·종아리뼈", "moving": true}, {"i": 5, "name": "목말뼈", "moving": true}, {"i": 6, "name": "발뼈", "moving": true}],

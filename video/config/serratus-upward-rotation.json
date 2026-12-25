@@ -3,6 +3,7 @@
  "model": "model.json",
  "muscles": ["serr"],
  "movement": {"from": {}, "to": {"up": 24}, "steps": 60},
+ "tendon": {"mm": {"serr": [0, 0]}, "source": ["양 끝 모두 살로 바로 붙는다고 보고 0. PubMed에서 힘줄 길이를 잰 연구를 못 찾아 추정."]},
  "timeline": {"fps": 30, "frames": 150, "hold_start": 7, "hold_end": 15},
  "camera": {"dir": [-9, 4.3, 1.0], "target": [-0.095, 0.004, 1.304], "at": [0.702, 0.488], "width": 0.438, "fade_top": [0.0, 0.163], "fade_bottom": [0.80, 0.95]},
  "bones": [{"i": 0, "name": "등뼈"}, {"i": 1, "name": "갈비뼈"}, {"i": 5, "name": "빗장뼈", "moving": true}, {"i": 6, "name": "어깨뼈", "moving": true}],
