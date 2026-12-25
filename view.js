@@ -29,6 +29,16 @@ class View{
    let cap=null;if(mu.obs.T){const o=model.m.tho;cap=new Float32Array(n);for(let v=0;v<n;v++)cap[v]=Math.min(1.2,Math.hypot((u.p[v*3]-o.c[0])/o.r[0],(u.p[v*3+1]-o.c[1])/o.r[1],(u.p[v*3+2]-o.c[2])/o.r[2]))}
    return{K,cap,mu,o,g,rest:u.p,nodes,ix,w,n,ln}});
   this.sets.set(model,{root:this.root,bones:this.bones,mus:this.mus})}
+ /* 먼 부위 연결 점선. 길이 색(파랑·주황)이나 계산 가닥(노랑)과 헷갈리지 않게 연보라 점으로만 그린다. l.q: 지금 계산된 가닥(m) 또는 고정된 좌표(k, pt) */
+ setLink(l,P){this.lk=l;this.lp=P;if(!this.dots){const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.fillStyle='#fff';x.beginPath();x.arc(16,16,15,0,7);x.fill();const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(900),3));
+   this.dots=new T.Points(g,new T.PointsMaterial({size:7*this.R.getPixelRatio(),sizeAttenuation:false,map:new T.CanvasTexture(c),color:0xe3c4ff,transparent:true,alphaTest:.4,depthTest:false}));this.dots.frustumCulled=false;this.dots.renderOrder=6;this.scene.add(this.dots);this.tag=document.createElement('div');this.tag.className='ltag';this.el.appendChild(this.tag)}
+  this.dots.visible=!!l;this.tag.hidden=!l;if(l){this.tag.textContent=l.e;if(this.last)this.linkPts(...this.last)}}
+ linkPts(F,res){const pts=[];for(const s of this.lk.q){let a;if(s.m){const i=this.M.m.mus.findIndex(u=>u.id===s.m);a=res[i].st[s.j].p}else a=(s.pt||this.lp[s.k]).map(p=>at(F[s.f],p));pts.push(...(s.r?[...a].reverse():a))}
+  const o=[pts[0]],gap=.021;let left=gap;for(let i=1;i<pts.length;i++){let a=pts[i-1];const b=pts[i];let d=len(sub(b,a));while(d>=left){a=a.map((x,j)=>x+(b[j]-x)*left/d);o.push(a);d-=left;left=gap}left-=d}
+  this.lpts=o;const A=this.dots.geometry.attributes.position,n=Math.min(300,o.length);for(let i=0;i<n;i++)A.setXYZ(i,...o[i]);A.needsUpdate=true;this.dots.geometry.setDrawRange(0,n)}
+ // 점선 전체가 들어오는 카메라
+ linkView(){const lo=[9,9,9],hi=[-9,-9,-9];for(const p of this.lpts)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])}const h=Math.max(hi[2]-lo[2],(hi[0]-lo[0])*1.2,.5);return{aim:lo.map((x,j)=>(x+hi[j])/2),d:Math.max(1.6,h*3.1+.45)}}
+ ghost(bones,name){this.ghostOf=name||null;if(this.gh)this.gh.visible=false;if(!bones){this.draw();return}this.ghs=this.ghs||{};let g=this.ghs[name];if(!g){g=this.ghs[name]=new T.Group();const m=new T.MeshStandardMaterial({color:0xbfc9c0,roughness:.9,transparent:true,opacity:.38});bones.forEach(b=>{const u=unpack(b.mesh),e=new T.BufferGeometry();e.setAttribute('position',new T.BufferAttribute(u.p,3));e.setIndex(new T.BufferAttribute(u.f,1));e.computeVertexNormals();g.add(new T.Mesh(e,m))});this.scene.add(g)}g.visible=true;this.gh=g;this.draw()}
  size(){const w=this.el.clientWidth||1,h=this.el.clientHeight||1;this.R.setSize(w,h,false);this.cam.aspect=w/h;if(w>620)this.cam.setViewOffset(w,h,-w*.05,-h*.03,w,h);else this.cam.setViewOffset(w,h,0,-h*.06,w,h);this.cam.updateProjectionMatrix();this.draw()}
  drag(){const c=this.R.domElement;let p=null,mv=0;c.style.touchAction='pan-y';
   c.addEventListener('pointerdown',e=>{p=[e.clientX,e.clientY];mv=0;if(e.pointerType==='mouse')c.setPointerCapture(e.pointerId)});
@@ -37,7 +47,7 @@ class View{
   c.addEventListener('pointercancel',()=>p=null)}
  look(az,pol=8,zoom=1){this.az=az;this.pol=pol;this.zoom=zoom;this.draw()}
  // pose: 뼈 틀, res: 근육별 가닥
- update(F,res,focus,flat=3){this.focus=focus;this.lift=this.vw?0:Math.max(0,Math.min(1,(F.U.o[2]-1.1)/.5));
+ update(F,res,focus,flat=3){this.last=[F,res];if(this.lk)this.linkPts(F,res);this.focus=focus;this.lift=this.vw?0:Math.max(0,Math.min(1,(F.U.o[2]-1.1)/.5));
   this.bones.forEach(b=>{const f=F[b.fr],q=f.q,m=new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion(q[0],q[1],q[2],q[3])),t=at(f,[0,0,0]);m.setPosition(t[0],t[1],t[2]);b.o.matrix.copy(m)});
   this.mus.forEach((m,i)=>{const r=res[i],Q=[],P=[];
    m.mu.st.forEach((s,k)=>{const p=r.st[k].p,qs=r.st[k].q;if(qs){const n=p.length;for(let j=0;j<n;j++){const e=Math.min(1,Math.min(j,n-1-j)/3),t=qft(qv(qs[j],s.tan[j]),tan(p,j));Q.push(qm(qmix([0,0,0,1],t,e),qs[j]));P.push(p[j])}return}const qa=F[s.a].q,qb=F[s.b].q,n=p.length;for(let j=0;j<n;j++){const t=tan(p,j),u=j/(n-1),A=qm(qft(qv(qa,s.tan[j]),t),qa),B=qm(qft(qv(qb,s.tan[j]),t),qb);Q.push(qmix(A,B,u));P.push(p[j])}});
@@ -52,7 +62,7 @@ class View{
    m.ln.visible=focus===m.mu.id;if(m.ln.visible){const l=m.ln.geometry.attributes.position.array;let k=0;r.st.forEach(s=>{for(let j=1;j<s.p.length;j++){for(const q of[s.p[j-1],s.p[j]]){l[k++]=q[0];l[k++]=q[1];l[k++]=q[2]}}});m.ln.geometry.attributes.position.needsUpdate=true}});
   this.draw()}
  draw(){if(this.q)return;this.q=requestAnimationFrame(()=>{this.q=0;const a=this.az*Math.PI/180,p=this.pol*Math.PI/180,as=this.cam.aspect,w=this.vw,d=w?w.d*(as<1?.95/Math.max(.62,as):1)/this.zoom:((as<1?1.75/Math.max(.62,as):2.0)+this.lift*.45)/this.zoom,c=w?w.aim:[this.aim[0],this.aim[1],this.aim[2]+.03+this.lift*.09-Math.max(0,this.zoom-1)*.22];
-  this.cam.up.set(0,0,1);this.cam.position.set(c[0]+Math.sin(a)*Math.cos(p)*d,c[1]-Math.cos(a)*Math.cos(p)*d,c[2]+Math.sin(p)*d);this.cam.lookAt(c[0],c[1],c[2]);this.R.render(this.scene,this.cam)})}
+  this.cam.up.set(0,0,1);this.cam.position.set(c[0]+Math.sin(a)*Math.cos(p)*d,c[1]-Math.cos(a)*Math.cos(p)*d,c[2]+Math.sin(p)*d);this.cam.lookAt(c[0],c[1],c[2]);if(this.lk){this.cam.updateMatrixWorld();const e=this.lpts[this.lpts.length-1],q=new T.Vector3(e[0],e[1],e[2]).project(this.cam),W=this.el.clientWidth,H=this.el.clientHeight,tw=this.tag.offsetWidth;this.tag.style.transform=`translate(${Math.max(8,Math.min(W-tw-8,(q.x+1)/2*W+8))}px,${Math.max(8,Math.min(H-34,(1-q.y)/2*H-14))}px)`}this.R.render(this.scene,this.cam)})}
 }
 G.MuscleView={View,color};
 })(window);

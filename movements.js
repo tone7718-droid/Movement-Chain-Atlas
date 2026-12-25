@@ -97,21 +97,36 @@ const PAIRS=[['shoulder-external-rotation','shoulder-internal-rotation'],['shoul
 ['hip-flexion','hip-extension'],['hip-external-rotation','hip-internal-rotation'],['ankle-dorsiflexion','ankle-plantarflexion'],['ankle-inversion','ankle-eversion'],['forearm-pronation','forearm-supination'],['wrist-flexion','wrist-extension'],['wrist-radial-deviation','wrist-ulnar-deviation'],
 ['neck-flexion','neck-extension'],['neck-side-bending-right','neck-side-bending-left'],['neck-rotation-right','neck-rotation-left'],['trunk-flexion','trunk-extension'],['trunk-side-bending-right','trunk-side-bending-left'],['trunk-rotation-right','trunk-rotation-left']];
 const FLATS=Object.fromEntries(JOINTS.map(j=>[j[0],j[3]])),flat=mv=>FLATS[mv.joint],region=mv=>REGION[mv.joint];
+/* 겹치기: 첫 움직임에 더할 수 있는 둘째 움직임과 그 각도 한도. 같은 부위 모형 안에서, 둘 다 중립에서 시작하고 서로 다른 축을 쓰는 것만 넣는다.
+   뺀 것: 견갑골끼리(갈비뼈에 맞춘 표가 한 움직임씩만 있음), 벌리며 모으기처럼 시작 자세가 다른 것, 골반·정강뼈 돌림이 필요한 자세. */
+const ER='shoulder-external-rotation',IR='shoulder-internal-rotation',EF='elbow-flexion',SF='shoulder-flexion',SE='shoulder-extension',HE='hip-external-rotation',HI='hip-internal-rotation';
+const spine=j=>{const r=[[`${j}-rotation-right`,j==='neck'?45:20],[`${j}-rotation-left`,j==='neck'?45:20]],s=[[`${j}-side-bending-right`,j==='neck'?30:20],[`${j}-side-bending-left`,j==='neck'?30:20]];return{[`${j}-flexion`]:[...s,...r],[`${j}-extension`]:[...s,...r],[`${j}-side-bending-right`]:r,[`${j}-side-bending-left`]:r}};
+const ADD={[SF]:[[ER,45],[IR,45],[EF,120]],[SE]:[[ER,45],[IR,45],[EF,120]],'shoulder-abduction':[[ER,45],[IR,30],[EF,120]],'shoulder-adduction':[[ER,45],[IR,45]],'shoulder-horizontal-abduction':[[ER,45],[IR,45]],'shoulder-horizontal-adduction':[[ER,45],[IR,45]],
+[ER]:[[SF,110],['shoulder-abduction',90]],[IR]:[[SF,110],[SE,40]],[EF]:[[SF,150],[SE,40]],'elbow-extension':[[SF,150],[SE,40]],
+'hip-flexion':[[HE,40],[HI,30],['hip-abduction',40]],'hip-extension':[[HE,30],[HI,30],['hip-abduction',30]],'hip-abduction':[[HE,40],[HI,30]],'hip-adduction':[[HE,40],[HI,30]],
+'ankle-dorsiflexion':[['ankle-inversion',20],['ankle-eversion',15]],'ankle-plantarflexion':[['ankle-inversion',20],['ankle-eversion',15]],
+'wrist-flexion':[['wrist-radial-deviation',15],['wrist-ulnar-deviation',25]],'wrist-extension':[['wrist-radial-deviation',15],['wrist-ulnar-deviation',25]],...spine('neck'),...spine('trunk')};
+const byId=Object.fromEntries(LIST.map(x=>[x.id,x]));
+// p에 둘째 움직임(opt.add={id,deg})을 더한다. 시작 자세(비교 기준)는 그대로 둔다
+function plus(p,add){if(!add||!add.deg)return p;const m=byId[add.id],q={...p};if(m.max){for(const k in m.to)q[k]=(q[k]||0)+m.to[k]*add.deg/m.max}else{const N=G.MuscleModel.NEUTRAL,a={...N,...m.from},b={...N,...m.to};if(m.k==='elev')q.plane=b.plane;q[m.k]=(q[m.k]||0)+Math.sign(b[m.k]-a[m.k])*add.deg}return q}
 // opt.fix: 어깨뼈를 멈춤(팔), opt.ax: aux마다 고른 번호
 const auxOf=(mv,ax)=>(mv.aux||[]).map((g,i)=>g[(ax&&ax[i])||0]);
 // 시작 자세(a)와 거기서 deg도 움직인 자세(p)
 function poseOf(mv,deg,opt={}){
- if(mv.max){const ex=Object.assign({},...auxOf(mv,opt.ax).map(o=>o[1])),t=deg/mv.max,p={...ex},a={...ex,...mv.from};for(const k of new Set([...Object.keys(mv.from),...Object.keys(mv.to)])){const x=mv.from[k]||0,y=mv.to[k]||0;a[k]=x;p[k]=x+(y-x)*t}return{a,p}}
- const fix=opt.fix?1:0,N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to},k=mv.k,s=Math.sign(b[k]-a[k]);return{a:{...a,fix},p:{...b,[k]:a[k]+s*deg,fix}}}
+ if(mv.max){const ex=Object.assign({},...auxOf(mv,opt.ax).map(o=>o[1])),t=deg/mv.max,p={...ex},a={...ex,...mv.from};for(const k of new Set([...Object.keys(mv.from),...Object.keys(mv.to)])){const x=mv.from[k]||0,y=mv.to[k]||0;a[k]=x;p[k]=x+(y-x)*t}return{a,p:plus(p,opt.add)}}
+ const fix=opt.fix?1:0,N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to},k=mv.k,s=Math.sign(b[k]-a[k]);return{a:{...a,fix},p:plus({...b,[k]:a[k]+s*deg,fix},opt.add)}}
 const maxOf=(mv,opt={})=>{if(mv.max)return Math.min(mv.max,...auxOf(mv,opt.ax).map(o=>o[2]||999));const N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to},m=Math.abs(b[mv.k]-a[mv.k]);return opt.fix?Math.min(FIXMAX,m):m};
 const FIXMAX=90,memo=new Map();
 function base(M,mv,opt){const k=mv.id+(opt.fix?1:0)+(opt.ax||'');if(!memo.has(k))memo.set(k,M.lengths(poseOf(mv,0,opt).a).map(r=>r.st.map(s=>s.L)));return memo.get(k)}
 // 근육별 길이 변화(%): 시작 자세 기준
 function run(M,mv,deg,opt={},only){const B0=base(M,mv,opt),q=poseOf(mv,deg,opt).p,R=M.lengths(q,only);return R.map((r,i)=>{if(!r)return null;const no=SKIP[mv.joint]&&SKIP[mv.joint].has(r.id);if(no)r.st.forEach((s,j)=>s.L=B0[i][j]);const d=r.st.map((s,j)=>(s.L/B0[i][j]-1)*100);r.st.forEach((s,j)=>s.d=d[j]);r.mm=r.st.reduce((t,s,j)=>t+s.L-B0[i][j],0)/d.length*1000;r.mean=d.reduce((a,b)=>a+b,0)/d.length;r.min=Math.min(...d);r.max=Math.max(...d);return r})}
+/* 두 움직임의 몫: 첫 움직임만 했을 때, 거기에 둘째를 더해 달라진 만큼. 순서를 바꾸면 몫이 조금 달라질 수 있다.
+   상대 자세에서 시작하는 움직임(예: 팔꿈치 펴기)도 언제나 첫 움직임의 시작 자세가 0%다. */
+function parts(M,mv,deg,opt,R=run(M,mv,deg,opt)){const A=run(M,mv,deg,{...opt,add:null});return Object.fromEntries(R.map((r,i)=>[r.id,{a:A[i].mean,b:r.mean-A[i].mean,mm:r.mm-A[i].mm}]))}
 // 함께 정한 다른 관절의 자세만으로 이미 달라진 길이(%): 해부학 자세 기준. 두 관절 근육을 견줄 때 쓴다
 function pre(M,mv,opt={}){if(!mv.aux)return null;const k='pre'+mv.id+(opt.ax||'');if(!memo.has(k))memo.set(k,Object.fromEntries(M.lengths(Object.assign({},...auxOf(mv,opt.ax).map(o=>o[1]))).map(r=>[r.id,r.mean])));return memo.get(k)}
 // 갈래가 서로 반대로 변하면 평균만으로 말하지 않는다. f = 그 관절의 "거의 그대로" 폭
 const mixed=(r,f=3)=>r.min<=-f&&r.max>=f;
 const verdict=(r,f=3)=>r.mean<=-f?'ok':r.mean<f?(mixed(r,f)?'mix':'small'):'opp';
-G.Movements={JOINTS,LIST,WHY,NOTE,REGION,FILES,region,flat,poseOf,maxOf,run,pre,verdict,mixed,PAIRS,FIXMAX};
+G.Movements={JOINTS,LIST,ADD,WHY,NOTE,REGION,FILES,region,flat,poseOf,maxOf,run,parts,pre,verdict,mixed,PAIRS,FIXMAX};
 })(typeof window!=='undefined'?window:globalThis);
