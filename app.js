@@ -16,7 +16,7 @@ function side(){document.querySelectorAll('[data-j]').forEach(b=>b.setAttribute(
  $('mv').innerHTML=LIST.filter(m=>m.joint===mv.joint).map(m=>`<button data-m="${m.id}" aria-pressed="${m===mv}">${m.ko}</button>`).join('');
  const mx=maxOf(mv,opt);
  $('ctl').innerHTML=`<label for="deg"><span>${full(mv)} <span class="soft">${mv.lay}</span></span><output id="od"></output><input type="range" id="deg" min="0" max="${mx}" value="${deg}"><small><span>0°${mv.start?' · '+mv.start:''}</span><span>${mx}°</span></small></label>`+(mv.joint==='shoulder'?`<div class="btns two" role="group" aria-label="어깨뼈"><button data-fix="0" aria-pressed="${!opt.fix}">어깨뼈도 함께</button><button data-fix="1" aria-pressed="${!!opt.fix}">위팔만</button></div>`:'')+(mv.aux||[]).map((g,i)=>`<div class="btns two" role="group" aria-label="함께 정하는 관절">${g.map((o,j)=>`<button data-ax="${i},${j}" aria-pressed="${((opt.ax||[])[i]||0)===j}">${o[0]}</button>`).join('')}</div>`).join('')}
-const near=p=>{const s=scapOf(p),a=[];if(p.elev>30&&p.follow&&!p.fix)a.push(`위쪽돌림 ${Math.round(s.up)}°`,`뒤쪽기울임 ${Math.round(-s.tilt)}°`);return a};
+const near=p=>{const s=M.scapAngles(M.pose(p)),a=[];if(p.elev>30&&p.follow&&!p.fix)a.push(`위쪽돌림 ${Math.round(s.up)}°`,`뒤쪽기울임 ${Math.round(s.tilt)}°`);return a};
 function render(){
  const {p}=poseOf(mv,deg,opt),F=M.pose(p),R=run(M,mv,deg,opt),f0=flat(mv);if(V)V.update(F,R,focus,f0);
  const lo=R.filter(r=>r.mean>=f0),sh=R.filter(r=>r.mean<=-f0),f=focus&&R.find(r=>r.id===focus);

@@ -13,8 +13,10 @@ const qft=(a,b)=>{const u=unit(a),v=unit(b),c=cross(u,v),d=dot(u,v);return d<-.9
 const fr=(q,c,o)=>({q,c,o}), at=(F,p)=>add(qv(F.q,sub(p,F.c)),F.o);
 const ID=fr([0,0,0,1],[0,0,0],[0,0,0]), X=[1,0,0],Y=[0,1,0],Z=[0,0,1];
 const NEUTRAL={elev:0,plane:0,rot:0,elbow:0,tilt:0,up:0,prot:0,lift:0,follow:1,fix:0};
-/* 팔을 올릴 때 어깨뼈가 함께 움직이는 양(옆으로 올릴 때는 위팔 가쪽돌림도 최대 45° 함께): fix=1이면 어깨뼈를 멈추고 위팔만 움직인다. 올림각 30°부터 전체의 1/3을 위쪽돌림으로, 끝에서 뒤쪽기울임 20°. 교과서 비율(2:1)을 단순화한 값. */
-function scapOf(p){const on=p.follow&&!p.fix;let e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,t=-20*Math.max(0,(e-30)/140);if(on&&p.elev<0)t+=-p.elev*.15;return{up:p.up+u,tilt:p.tilt*-1+t,prot:p.prot,lift:p.lift}}
+/* 팔을 올릴 때 어깨뼈가 함께 움직이는 양(옆으로 올릴 때는 위팔 가쪽돌림도 최대 45° 함께): fix=1이면 어깨뼈를 멈추고 위팔만 움직인다. 올림각 30°부터 위쪽돌림이 는다.
+   뒤쪽기울임과 빗장뼈의 뒤·위 움직임은 따로 더하지 않는다. 위쪽돌림 표(scap.g)가 갈비뼈에 맞춰져 있어서 저절로 따라 나온다.
+   든 팔을 옆으로 벌리면 어깨뼈가 뒤로 모인다(방향은 알려져 있고, 90°에서 8이라는 크기는 가정). 팔을 뒤로 뻗을 때는 앞으로 기울며 뒤로 모인다(40°에서 6씩, 가정). */
+function scapOf(p){const on=p.follow&&!p.fix,e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,r=on?-8*Math.min(1,e/90)*Math.max(0,Math.min(1.25,p.plane/90))+Math.min(0,p.elev)*.15:0;return{up:p.up+u,tilt:-p.tilt+(on&&p.elev<0?-p.elev*.15:0),prot:p.prot+r,lift:p.lift}}
 class Model{
  constructor(m){this.m=m;const J=this.J=m.J;this.upAxis=unit(sub(J.gh,J.elb));this.shaft=m.shaft||[add(J.gh,mul(this.upAxis,-.035)),add(J.elb,mul(this.upAxis,.03))];
   const T0=this.pose(NEUTRAL);
@@ -23,10 +25,12 @@ class Model{
   const[a,s]=loc(g.pr,pr),[b,t]=loc(g.el,el),[c,u]=loc(g.up,up),nb=g.el.length,nc=g.up.length,q=[0,0,0,0],m=[0,0,0];
   for(let i=0;i<2;i++)for(let j=0;j<2;j++)for(let k=0;k<2;k++){const w=(i?s:1-s)*(j?t:1-t)*(k?u:1-u),r=g.g[((a+i)*nb+b+j)*nc+c+k];for(let n=0;n<4;n++)q[n]+=w*r[n];for(let n=0;n<3;n++)m[n]+=w*r[4+n]}
   return{q:qn(q),m}}
+ // 앞뒤 기울임(+앞): 갈비뼈에 닿는 자리로 미끄러진 표에서 읽는다
+ tilt(x){const{ti,tg}=this.m.scap;x=Math.max(ti[0],Math.min(ti[ti.length-1],x));let i=0;while(i<ti.length-2&&x>ti[i+1])i++;const u=(x-ti[i])/(ti[i+1]-ti[i]),a=tg[i],b=tg[i+1];return{q:qmix(a.slice(0,4),b.slice(0,4),u),m:[4,5,6].map(j=>a[j]+(b[j]-a[j])*u)}}
+ // 쉬는 자세에서 어깨뼈가 달라진 각도: 위쪽돌림, 뒤쪽기울임, 안쪽돌림(가시뿌리·봉우리각·아래각으로 잰다)
+ scapAngles(F){const D=180/Math.PI,g=q=>{const[ts,aa,ai]=this.m.scap.lm.map(p=>qv(q,p)),z=unit(sub(aa,ts));let n=unit(cross(sub(ai,aa),sub(ai,ts)));if(qv(qc(q),n)[1]>0)n=mul(n,-1);const h=unit([z[0],z[1],0]);let f=cross(Z,h);if(f[1]>0)f=mul(f,-1);return[Math.asin(z[2])*D,Math.atan2(n[2],dot(n,f))*D,Math.atan2(-z[1],-z[0])*D]},a=g(F.S.q),b=g([0,0,0,1]);return{up:a[0]-b[0],tilt:a[1]-b[1],irot:a[2]-b[2]}}
  pose(p){const J=this.J,s=scapOf(p),g=this.grid(s.prot,s.lift,s.up);
-  // 앞뒤 기울임: 어깨뼈 가시 방향(좌우축)을 따라 봉우리빗장관절 근처를 축으로
-  const S0=fr(g.q,J.scc,g.m),ax=qv(g.q,unit([.86,.5,0])),tq=qax(ax,s.tilt),pv=at(S0,J.ac);
-  const S=fr(qm(tq,g.q),J.scc,add(qv(tq,sub(g.m,pv)),pv));
+  const t=this.tilt(s.tilt),S=fr(qm(g.q,t.q),J.scc,add(g.m,qv(g.q,sub(t.m,J.scc))));
   const a0=sub(J.ac,J.sc),a1=sub(at(S,J.ac),J.sc),C=fr(qft(a0,a1),J.sc,J.sc);
   // 위팔: 가슴우리를 기준으로 한 방향. plane 0=앞(굽힘) 90=옆(벌림), rot +는 가쪽돌림
   const pl=p.plane*D2,axis=[-Math.cos(pl),Math.sin(pl),0];

@@ -8,7 +8,7 @@ const JOINTS=[['neck','경추','목',3],['trunk','체간','몸통',1],['hip','�
 ['shoulder','견관절','어깨',3],['scapula','견갑골','어깨뼈',3],['elbow','주관절','팔꿈치',3],['forearm','전완','아래팔',1],['wrist','손목관절','수관절',1]];
 // 처음 열 때 필요한 부위만 받는다. arm은 engine.js, 나머지는 chain.js로 계산한다
 const REGION={shoulder:'arm',scapula:'arm',elbow:'arm',hip:'leg',knee:'leg',ankle:'leg',forearm:'fore',wrist:'fore',neck:'spine',trunk:'spine'},FILES={arm:'model.json',leg:'regions/leg.json',fore:'regions/fore.json',spine:'regions/spine.json'};
-const NOTE={neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'기울임에서 전거근과 능형근 값은 참고만 하세요. 어깨뼈가 갈비뼈에 닿아 미끄러지는 것을 계산하지 않아요.'};
+const NOTE={neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'어깨뼈를 기울일 때 갈비뼈를 파고들지 않도록 빗장뼈가 함께 움직여요. 후방경사는 빗장뼈가 뒤로 가는 몫이 커서, 방향만 보고 크기는 참고만 하세요.'};
 const B=(id,joint,ko,lay,key,from,to,def,cam,movers,x={})=>({id,joint,ko,lay,key,from,to,def,cam,movers,state:'draft',...x});
 /* 다리·아래팔·척추. from에서 to까지 max도로 나눈다. aux: 함께 정하는 다른 관절의 자세(두 관절 근육 때문에 필요). 첫 값이 기본.
    movers에서 뺀 것: 도감에서 굽힌 자세의 작용이거나 다른 섬유(앞·뒤, 위·아래)의 작용인 근육. */
@@ -61,8 +61,8 @@ B('scapula-protraction','scapula','전인','어깨뼈를 앞으로 벌리기','s
 B('scapula-retraction','scapula','후인','어깨뼈를 뒤로 모으기','scapulothoracic/retraction',{},{prot:-12},12,[190,8,1.35],['trap_m','rhom'],{k:'prot'}),
 B('scapula-upward-rotation','scapula','상방회전','어깨뼈 아래각을 바깥으로 돌리기','scapulothoracic/upward rotation',{},{up:30},30,[190,6,1.35],['serr','trap_u','trap_l'],{k:'up'}),
 B('scapula-downward-rotation','scapula','하방회전','위로 돌아간 어깨뼈를 되돌리기','scapulothoracic/downward rotation',{up:30},{up:0},30,[190,6,1.35],['rhom','lev','pmin'],{k:'up',start:'어깨뼈가 위로 30° 돌아간 자세에서 시작'}),
-B('scapula-posterior-tilt','scapula','후방경사','어깨뼈 위쪽을 뒤로 젖히기','scapulothoracic/posterior tilt',{},{tilt:20},20,[318,8,1.4],[],{k:'tilt'}),
-B('scapula-anterior-tilt','scapula','전방경사','어깨뼈 위쪽을 앞으로 숙이기','scapulothoracic/anterior tilt',{},{tilt:-20},20,[318,8,1.4],['pmin'],{k:'tilt'}),
+B('scapula-posterior-tilt','scapula','후방경사','어깨뼈 위쪽을 뒤로 젖히기','scapulothoracic/posterior tilt',{},{tilt:8},6,[318,8,1.4],[],{k:'tilt'}),
+B('scapula-anterior-tilt','scapula','전방경사','어깨뼈 위쪽을 앞으로 숙이기','scapulothoracic/anterior tilt',{},{tilt:-10},10,[318,8,1.4],['pmin'],{k:'tilt'}),
 B('elbow-flexion','elbow','굴곡','팔꿈치 굽히기','elbow/flexion',{},{elbow:135},120,[250,6,1.25],['bic_l','bic_s','bra'],{k:'elbow'}),
 B('elbow-extension','elbow','신전','굽힌 팔꿈치 펴기','elbow/extension',{elbow:120},{elbow:0},120,[232,6,1.25],['tri_o','tri_lat','tri_med'],{k:'elbow',start:'팔꿈치를 120° 굽힌 자세에서 시작'}),
 ...CH];
@@ -79,7 +79,6 @@ const WHY={
 'shoulder-horizontal-abduction/infra':'위쪽 두 갈래는 짧아지고 아래쪽 두 갈래는 늘어나서 평균이 0에 가까워요.',
 'scapula-depression/trap_l':'등뼈 아래쪽에서 온 네 갈래는 짧아지고, 가장 위 갈래(등뼈 4번 근처)는 옆으로 지나서 길어져요.',
 'scapula-upward-rotation/trap_l':'아래쪽 세 갈래는 짧아지고 위쪽 두 갈래는 길어져요. 닿는곳이 어깨뼈 회전축 가까이 있어서 축 위치에 민감해요.',
-'scapula-anterior-tilt/pmin':'아래 두 갈래는 조금 짧아지고 위 두 갈래는 조금 길어져요. 부리돌기가 앞으로 숙일 때 내려가면서 뒤로도 가서 서로 지워져요. 봉우리빗장관절을 축으로 했을 때의 값이에요.',
 'hip-extension/sm':'짧아지지만 신전 각도가 20°로 작아 기준에 조금 못 미쳐요.',
 'hip-extension/gmax_u':'위쪽 갈래는 옆으로 눕다시피 지나서, 뒤로 뻗는 것보다 벌리고 바깥으로 돌리는 데 더 많이 짧아져요.',
 'hip-extension/addh':'고치지 않았어요. 사체와 CT 연구에서도 중립 자세의 지레팔이 15mm로 작고, 고관절을 굽힐수록 커져요. 굽힌 다리를 펼 때 크게 짧아지는 근육이에요.',
