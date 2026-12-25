@@ -62,7 +62,7 @@ python3 -m http.server
 | `links.js` | 먼 부위 연결 점선의 좌표 (`tools/make_links.js`로 만듦) |
 | `content.js` | 설명, 문헌 비교, 근거 등급, 개발 순서 |
 | `study.js`, `study-view.js` | 임상 추론 화면의 자료와 조작 |
-| `tools/` | 자료를 만드는 스크립트: `extract_model.py` 다음에 `fix_arm.py`(어깨·팔꿈치), `fix_scap.py`(어깨뼈 기울임), `extract_regions.py`(나머지) |
+| `tools/` | 자료를 만드는 스크립트: `extract_model.py` 다음에 `fix_arm.py`(어깨·팔꿈치), `fix_scap.py`(어깨뼈 기울임), `extract_regions.py`(나머지), 이어서 `fix_fore.py`(전완 모형의 위팔두갈래근) |
 | `checks/` | 주동근 방향, 반대 움직임, 값이 튀는 곳(`movements.js`), 겹친 움직임(`combos.js`), 쉬운 설명과 계산의 방향(`plain.js`), 수평외전·내전과 고관절 겹치기의 축(`axes.js`), 견갑골 앞뒤 기울임과 견관절 신전의 어깨뼈(`tilt.js`), 임상 추론 글과 계산(`study.js`) 확인. `axes.js`, `tilt.js`, `study.js`는 어긋나면 종료 코드 1로 끝남 |
 
 ## 알려진 한계
