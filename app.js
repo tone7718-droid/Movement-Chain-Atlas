@@ -58,7 +58,7 @@ function open(r){const u=U[r.id],{pt,mx}=curve(r.id),W=320,H=112,f0=flat(mv),hi=
  return`<div class="open"><p class="soft">${u.ko}${mover?' · 도감에서 이 움직임을 만드는 근육':''}</p>
  <svg class="curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="각도에 따른 길이 변화"><line x1="34" x2="${W-12}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><polyline points="${pt.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${col(r.mean,f0)}" stroke-width="3" stroke-linejoin="round"/><circle cx="${x(deg)}" cy="${y(r.mean)}" r="5" fill="var(--ink)"/><text x="28" y="${y(0)+4}" text-anchor="end">0%</text><text x="34" y="${H-4}">0°</text><text x="${W-12}" y="${H-4}" text-anchor="end">${mx}°</text></svg>
  <p>${deg}°에서 약 ${Math.abs(r.mm).toFixed(0)}mm ${r.mm>=0?'길어졌어요':'짧아졌어요'}.${opt.add?` 이 가운데 ${addName()}의 몫은 약 ${Math.abs(parts(M,mv,deg,opt)[r.id].mm).toFixed(1)}mm예요.`:''}${r.max-r.min>2*f0?` 갈래에 따라 ${F1(r.min,f0)}에서 ${F1(r.max,f0)}까지 달라요.`:''}</p>
- <p class="soft sm">그림의 노란 선이 계산에 쓴 길이에요. 길어진다고 힘을 안 쓰는 것은 아니에요. <a href="https://muscle-action-atlas.vercel.app/#${u.atlas||C.atlas[r.id]}">도감에서 작용 보기</a></p></div>`}
+ <p class="soft sm">그림의 노란 선이 계산에 쓴 길이에요. 길어진다고 힘을 안 쓰는 것은 아니에요. <a href="https://muscle-action-atlas.vercel.app/#${u.atlas||C.atlas[r.id]}${mover&&mv.key?'/'+encodeURI(mv.key):''}">도감에서 작용 보기</a></p></div>`}
 let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
 // 움직임 고르기: 0°에서 기본 각도까지 움직여 보여 준다
 // 함께 정한 다른 관절 때문에 자리가 옮겨지면 카메라도 따라간다
