@@ -1,0 +1,14 @@
+{
+ "id": "biceps-forearm-supination",
+ "model": "regions/fore.json",
+ "muscles": ["bicr"],
+ "movement": {"from": {"elbow": 90, "pron": 150}, "to": {"pron": 0}, "steps": 60},
+ "timeline": {"fps": 30, "frames": 150, "hold_start": 7, "hold_end": 15},
+ "camera": {"dir": [-0.75, -1, 0.45], "target": [-0.2, -0.08, 1.19], "at": [0.68, 0.5], "width": 0.66, "fade_top": [-0.2, -0.1], "fade_bottom": [0.86, 0.95]},
+ "bones": [{"i": 0, "name": "위팔뼈·어깨뼈·빗장뼈"}, {"i": 1, "name": "자뼈"}, {"i": 2, "name": "노뼈", "moving": true}, {"i": 3, "name": "손목·손바닥뼈", "moving": true}, {"i": 4, "name": "손가락뼈", "moving": true}, {"i": 5, "name": "손가락뼈", "moving": true}, {"i": 6, "name": "손가락뼈", "moving": true}, {"i": 7, "name": "손가락뼈", "moving": true}, {"i": 8, "name": "손가락뼈", "moving": true}, {"i": 9, "name": "손가락뼈", "moving": true}, {"i": 10, "name": "손가락뼈", "moving": true}, {"i": 11, "name": "손가락뼈", "moving": true}, {"i": 12, "name": "손가락뼈", "moving": true}, {"i": 13, "name": "손가락뼈", "moving": true}, {"i": 14, "name": "손가락뼈", "moving": true}, {"i": 15, "name": "손가락뼈", "moving": true}],
+ "angle": {"type": "plane", "in": "U", "frame": "R", "a": [-0.2549, -0.0201, 0.8674], "b": [-0.2887, -0.0151, 0.8637], "axis": [-0.03429, -0.1917, -0.98085], "note": "노뼈 먼쪽 끝의 안쪽·가쪽을 이은 선이 아래팔 돌림축 둘레로 돈 각"},
+ "track": {"frame": "R", "bone": 2, "pick": [-0.2857, -0.017, 0.8563], "label": "노뼈 붓돌기"},
+ "strands": {"order": [0, 1], "names": ["1 긴갈래", "2 긴갈래"], "end": "b", "mark_at": [0.38, 0.62]},
+ "joints": [{"name": "위노자관절", "a": 1, "b": 2, "at": [-0.23826, 0.02946, 1.08623], "frames": ["U", "R"], "max_mm": 2.0}],
+ "text": {"title": "위팔두갈래근 (상완이두근)", "latin": "Musculus biceps brachii", "part": "오른쪽 전완 · 팔꿈치 90°", "phase": ["회내 자세", "회외", "회외 정점", "회내로 복귀"], "angle": "회외로 돈 각도", "motion": "굽힌 팔꿈치에서 전완 회외", "chart": "가닥별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"}
+}
