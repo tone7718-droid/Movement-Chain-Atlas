@@ -3,7 +3,7 @@ const R=__dirname+'/../',fs=require('fs');global.window=globalThis;global.docume
 const rd=f=>JSON.parse(fs.readFileSync(R+f)),M=new MuscleModel.Model(rd('model.json')),{scap,flex}=StudyView,sp=new ChainModel(rd('regions/spine.json'));
 let bad=0;const ck=(t,v,lo,hi,u='%')=>{const ok=v>=lo&&v<=hi;if(!ok)bad++;console.log((ok?'맞음  ':'어긋남 ')+t+' '+(+v).toFixed(1)+u)};
 const a=scap(M,{tilt:10}),b=scap(M,{tilt:10,ax:2}),l=scap(M,{lift:15}),lb=scap(M,{tilt:10,lift:15}),z=scap(M,{});
-ck('움직이기 전 견갑거근',z.lev.d,-.01,.01);ck('순수 후방경사 10°: 견갑거근 길어짐',a.lev.d,1,20);ck('순수 후방경사 10°: 상부 승모근 그대로',a.tu.d,-1,1);ck('순수 후방경사 10°: 상각 아래로',a.sa.down,1,30,'mm');ck('순수 후방경사 10°: 봉우리 제자리',a.acUp,-.5,.5,'mm');
+ck('움직이기 전 견갑거근',z.lev.d,-.01,.01);ck('순수 후방경사 10°: 견갑거근 조금 길어짐',a.lev.d,.5,4);ck('순수 후방경사 10°: 상부 승모근 그대로',a.tu.d,-1,1);ck('순수 후방경사 10°: 상각 높이 거의 그대로',a.sa.down,-1.5,1.5,'mm');ck('순수 후방경사 10°: 상각 뒤로',a.sa.back,1,8,'mm');const l5=scap(M,{tilt:10,lift:5}),dn=scap(M,{lift:-10});ck('후방경사 10°에 5 올림: 견갑거근 짧아지는 쪽',l5.lev.d,-6,-.5);ck('10 내리기: 견갑거근 길어짐',dn.lev.d,5.5,8);ck('10 내리기: 상부 승모근 길어짐',dn.tu.d,2.5,4);ck('올려 받치기 15: 견갑거근 10%',l.lev.d,-11,-9);ck('순수 후방경사 10°: 봉우리 제자리',a.acUp,-.5,.5,'mm');
 ck('상각 뒤쪽을 축으로 10°: 견갑거근 짧아짐',b.lev.d,-20,-1);ck('상각 뒤쪽을 축으로 10°: 상각 위로',b.sa.down,-30,-1,'mm');
 ck('올려 받치기 15: 견갑거근 짧아짐',l.lev.d,-40,-1);ck('올려 받치기 15: 상부 승모근 짧아짐',l.tu.d,-40,-1);ck('올리며 후방경사: 견갑거근 짧아짐',lb.lev.d,-40,-1);
 // 직선으로 잰 값이 엔진과 같은가

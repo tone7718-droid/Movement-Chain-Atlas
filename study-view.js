@@ -7,10 +7,10 @@ const refs=a=>(a||[]).map(k=>S.ref[k]).map(r=>`<a href="https://doi.org/${encode
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 let log=get('mca-log',[]),own=get('mca-own',[]),cur=S.cases[0].id,M=null,ans={},P={tilt:0,ax:0,lift:0,up:0,view:'side'},Q={e:120,el:0},order={};
 const all=()=>[...S.cases,...own],C=()=>all().find(c=>c.id===cur)||S.cases[0];
-/* ── 견갑골 실험: 엔진의 올림·상방회전 자세에, 고른 축으로 순수한 앞뒤 기울임(좌우축 회전)을 더한다.
+/* ── 견갑골 실험: 엔진의 올림·상방회전 자세에, 고른 점을 지나는 순수한 앞뒤 기울임을 더한다. 축의 방향은 어깨뼈 가시뿌리에서 봉우리빗장관절로 가는 선이다(Ludewig 2011이 쓴 축). 몸의 좌우축으로 돌리면 상각이 8mm 내려가는 것처럼 나와서 쓰지 않는다.
    견갑거근과 상부 승모근은 뼈를 감지 않으므로 이는곳에서 닿는곳까지의 직선으로 잰다. 갈비뼈에 닿는지는 보지 않는다. */
 const AX=[['봉우리빗장관절',J=>J.ac],['어깨뼈 위쪽 가운데',J=>[J.ac[0],.061,J.ac[2]]],['상각 뒤쪽',J=>[J.ac[0],.1,J.ac[2]]]];
-function scap(M,p){const{at,qv,qft,sub,add,len}=MM,J=M.J,F=M.pose({...MM.NEUTRAL,lift:p.lift||0,up:p.up||0}),a=-(p.tilt||0)*Math.PI/360,q=[Math.sin(a),0,0,Math.cos(a)],c=AX[p.ax||0][1](J);
+function scap(M,p){const{at,qv,qft,sub,add,len}=MM,J=M.J,F=M.pose({...MM.NEUTRAL,lift:p.lift||0,up:p.up||0}),a=-(p.tilt||0)*Math.PI/360,u=MM.unit(sub(M.m.scap.lm[0],J.ac)),sn=Math.sin(a),q=[u[0]*sn,u[1]*sn,u[2]*sn,Math.cos(a)],c=AX[p.ax||0][1](J);
  const s=x=>at(F.S,add(qv(q,sub(x,c)),c)),ac=s(J.ac),cq=qft(sub(J.ac,J.sc),sub(ac,J.sc)),cl=x=>add(qv(cq,sub(x,J.sc)),J.sc),mv=(f,x)=>f==='S'?s(x):f==='C'?cl(x):x;
  const mus=id=>{const st=M.m.mus.find(m=>m.id===id).st.map(t=>{const A=t.p[0],B=t.p[t.p.length-1],b=mv(t.b,B);return{A,B,b,d:(len(sub(b,A))/len(sub(B,A))-1)*100}});return{st,d:st.reduce((t,x)=>t+x.d,0)/st.length}};
  const lev=mus('lev'),tu=mus('trap_u'),sa=lev.st[0];return{lev,tu,s,cl,c:at(F.S,c),ac,sa:{from:sa.B,to:sa.b,down:(sa.B[2]-sa.b[2])*1000,back:(sa.b[1]-sa.B[1])*1000},acUp:(ac[2]-J.ac[2])*1000}}
@@ -39,7 +39,7 @@ scap:()=>`<h3>견갑골을 직접 움직여 보기</h3><p class="soft">노란 �
 <div class="lab"><div><canvas id="sc" role="img" aria-label="견갑골, 견갑거근, 상부 승모근의 옆모습이나 뒷모습"></canvas><div class="seg"><button data-v="side" aria-pressed="${P.view==='side'}">옆에서</button><button data-v="back" aria-pressed="${P.view==='back'}">뒤에서</button></div></div>
 <div><div class="btns">${PRE.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('')}</div><div class="ctl" style="margin-top:12px">${rng('tilt','뒤로 기울임(음수는 앞으로)',-15,15)}${rng('lift','어깨뼈 올림',-12,25)}${rng('up','상방회전',0,30)}</div>
 <p class="soft sm" id="axl" style="margin:0">기울임의 회전축</p><div class="btns two" role="group" aria-labelledby="axl">${AX.map((a,i)=>`<button data-a="${i}" aria-pressed="${P.ax===i}">${a[0]}</button>`).join('')}</div><div id="sr" style="margin-top:12px"></div></div></div>
-<p class="soft sm">기울임은 좌우축으로만 돌린 단순한 계산이고, 갈비뼈에 닿는지는 보지 않아요. 사람에서 축이 어디인지는 이 모형이 정해 주지 않아요. 가슴우리에 대한 기울임은 거의 봉우리빗장관절에서 일어난다는 설명(<a href="https://doi.org/10.1016/j.math.2010.08.004">Ludewig 2011</a>)을 따라 첫 축을 기본으로 두었어요. 길이는 긴장이나 근활성이 아니에요. <a href="#scapula-posterior-tilt">3D로 보기</a></p>`,
+<p class="soft sm">기울임은 어깨뼈 가시뿌리와 봉우리빗장관절을 잇는 선을 축으로 돌리고, 갈비뼈에 닿는지는 보지 않아요. 사람에서 축이 어디인지는 이 모형이 정해 주지 않아요. 가슴우리에 대한 기울임은 거의 봉우리빗장관절에서 일어난다는 설명(<a href="https://doi.org/10.1016/j.math.2010.08.004">Ludewig 2011</a>)을 따라 첫 축을 기본으로 두었어요. 길이는 긴장이나 근활성이 아니에요. <a href="#scapula-posterior-tilt">3D로 보기</a>에서는 견갑거근이 더 길어지는데(6°에서 7%), 갈비뼈를 피하느라 어깨뼈가 안쪽으로 9° 함께 돌기 때문이에요.</p>`,
 flex:()=>`<h3>팔을 들며 길이 견주기</h3><div class="lab one"><div class="ctl"><label for="s-e"><span>견관절 굴곡</span><output id="o-e">${Q.e}°</output><input type="range" id="s-e" data-f="e" min="0" max="150" value="${Q.e}"></label></div><div class="btns two" role="group" aria-label="팔꿈치"><button data-el="0" aria-pressed="${!Q.el}">팔꿈치 펴고</button><button data-el="120" aria-pressed="${!!Q.el}">팔꿈치 120° 굽히고</button></div><div id="fr"></div></div><p class="soft sm">견갑골도 정해진 비율로 함께 움직인 자세예요. 많이 길어진다고 그 근육이 막는다는 뜻은 아니에요. <a href="#shoulder-flexion">3D로 보기</a></p>`};
 function lab(){if(!M)return;if($('sr'))draw();if($('fr')){const f=flex(M,Q.e,Q.el);$('fr').innerHTML=bar('광배근',f.lat,60)+bar('삼두근 장두',f.tri_o,60)+bar('소흉근',f.pmin,60)}}
 // ── 기록 ──

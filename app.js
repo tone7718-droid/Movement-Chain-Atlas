@@ -99,10 +99,10 @@ let ckd=false;async function checks(){if(ckd)return;ckd=true;$('vh').textContent
 const fmt1=d=>(d>=0?'+':'−')+Math.abs(d).toFixed(1)+'%';
 const IDS=['move','study','check','chain','plan'];window.armModel=async()=>{if(!MS.arm)await load('arm');return MS.arm};
 function tab(){const[k,sub]=location.hash.slice(1).split('/'),m=byId[k],h=IDS.includes(k)?k:'move';IDS.forEach(i=>$(i).classList.toggle('on',i===h));document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+h));if(!m||!$('move').contains(document.activeElement))scrollTo(0,0);if(h==='move'&&V)V.size();if(m&&window.READY&&m!==mv)pick(m,true);if(h==='check'&&window.READY)setTimeout(checks,30);if(h==='study')StudyView.show(sub)}
-addEventListener('hashchange',tab);tab();
 const wait={};function load(k){return wait[k]=wait[k]||(async()=>{const r=await fetch(FILES[k]);if(!r.ok)throw Error(r.status);const rd=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;$('load').textContent=`${(n/1048576).toFixed(1)}MB 받음`}
  const m=JSON.parse(await new Blob(ch).text());MS[k]=new(k==='arm'?Model:ChainModel)(m);$('load').textContent=noGL})().catch(e=>{delete wait[k];throw e})}
 let noGL='';
+addEventListener('hashchange',tab);tab(); // load()가 쓰는 wait, noGL이 만들어진 뒤에 불러야 한다
 (async()=>{try{V=new MuscleView.View($('stage'));V.onpick=id=>{focus=id;render()}}catch(e){console.error(e);V=null;noGL='이 기기에서는 3D 그림을 띄울 수 없어요. 숫자와 막대는 그대로 볼 수 있어요.'}
  const s=byId[location.hash.slice(1)]||FIRST;if(V)V.look(...s.cam);await pick(s,false);window.READY=1;const h=byId[location.hash.slice(1)];if(h&&h!==mv)pick(h,true);tab()})();
 }

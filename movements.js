@@ -37,7 +37,7 @@ C('neck-flexion','neck','굴곡','고개 숙이기','cervical/flexion',{},{nf:45
 C('neck-extension','neck','신전','고개 젖히기','cervical/extension',{},{nf:-45},45,45,[270,6],['spcap','spcol','sscol','lgcap','lgcol','mfcol']),
 C('neck-side-bending-right','neck','오른쪽 측굴','오른쪽으로 기울이기','cervical/lateral flexion',{},{nl:45},45,40,[200,6],['scm','sca','scm2','scp','lev','trap_u','spcap','lgcap','lgcol']),
 C('neck-side-bending-left','neck','왼쪽 측굴','왼쪽으로 기울이기','',{},{nl:-45},45,40,[240,6],[]),
-C('neck-rotation-right','neck','오른쪽 회전','오른쪽 돌아보기','cervical/ipsilateral rotation',{},{nr:60},60,60,[200,8],['spcap','spcol','lgcap']),
+C('neck-rotation-right','neck','오른쪽 회전','오른쪽 돌아보기','cervical/ipsilateral rotation',{},{nr:60},60,60,[200,8],['spcap','spcol','lgcap','lev']),
 C('neck-rotation-left','neck','왼쪽 회전','왼쪽 돌아보기','cervical/contralateral rotation',{},{nr:-60},60,60,[270,8],['scm','trap_u','sscol','mfcol']),
 C('trunk-flexion','trunk','굴곡','허리 숙이기','spine/flexion',{},{lf:52,tf:18},70,60,[270,6],['ra','eo','io'],{aim:[0,-.14,1.14]}),
 C('trunk-extension','trunk','신전','허리 젖히기','spine/extension',{},{lf:-18,tf:-7},25,25,[235,6],['icl','ict','lgt','spt','sst','mfl','mft','ql']),
@@ -88,6 +88,7 @@ const WHY={
 'ankle-plantarflexion/tp':'고치지 않았어요. 사체 연구에서도 저측굴곡 작용이 다른 근육보다 훨씬 작았어요.',
 'ankle-inversion/ta':'고치지 않았어요. 사체 10개를 잰 연구에서도 내번 지레팔이 평균 3.8mm로 아주 작고, 일부 표본에서는 외번 쪽이었어요.',
 'wrist-radial-deviation/fcr':'짧아지지만 손목 축 가까이를 지나서 변화가 작아요.',
+'neck-rotation-right/lev':'짧아지지만 2~3%로 작아요. 목 돌림에서 이 근육의 몫이 작다는 뜻이에요. 40~50°를 넘으면 더 짧아지지 않아요.',
 'neck-rotation-right/lgcap':'한 갈래는 짧아지고 한 갈래는 길어져서 평균이 0에 가까워요.'};
 // 몸통 움직임에서 목 근육은 따지지 않는다(빗장뼈와 어깨뼈를 T5에 묶어 둔 탓에 생기는 가짜 변화를 막는다)
 const SKIP={trunk:new Set('scm sca scm2 scp lcol lcap spcap spcol sscol lgcap lgcol mfcol rcpm oci trap_u lev'.split(' '))};
