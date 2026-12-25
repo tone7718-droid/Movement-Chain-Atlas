@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>움직임 연결 도감 견본</title>
+<meta name="description" content="어깨, 어깨뼈, 팔꿈치를 움직이면 어느 근육이 길어지고 짧아지는지 3D 모형으로 보여 주는 개발 중인 견본.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:dark;--bg:#10282c;--deep:#0a1c1f;--line:#2f5157;--ink:#f3f1e8;--soft:#b9cbc9;--key:#ffc933;--long:#6fc1ff;--short:#ff9160}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "Pretendard Variable",Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{background:none;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--soft)}
+:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+a{color:var(--long)}
+[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink);font-weight:700}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px;padding:0 max(16px,2vw);background:var(--deep)}
+h1{font-size:16px;font-weight:650;color:var(--soft);margin:10px 0}
+nav{display:flex;overflow-x:auto}
+nav a{flex:none;color:var(--soft);text-decoration:none;font-weight:600;padding:12px 14px;border-bottom:4px solid transparent}
+nav a[aria-current=true]{color:var(--ink);border-color:var(--key)}
+section{display:none}section.on{display:block}
+#move.on{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr);height:calc(100% - 52px)}
+.stage{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 45%,#1b3f45,var(--bg) 70%)}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;cursor:grab}
+.top{position:absolute;inset:16px 16px auto;pointer-events:none;z-index:2}
+h2{font-size:clamp(24px,2.5vw,38px);line-height:1.2;font-weight:750;letter-spacing:-.015em;margin:0;text-wrap:balance}
+.top p{margin:6px 0 0;color:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;margin-top:8px}
+.key i{display:inline-block;width:13px;height:13px;border-radius:4px;margin-inline-end:6px;vertical-align:-1px}
+.views{position:absolute;inset:auto 16px 14px;display:flex;gap:6px;z-index:2}
+.views button{background:#0a1c1fcc;padding:6px 14px}
+.side{overflow-y:auto;padding:16px max(16px,1.4vw) 32px;background:var(--deep);display:flex;flex-direction:column;gap:18px}
+.side>*{flex:none}
+h3{font-size:17px;margin:0 0 8px;font-weight:700}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.ctl{display:grid;gap:2px}
+.ctl label:not(.chk){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:baseline}
+.ctl output{font-variant-numeric:tabular-nums;font-weight:700}
+.ctl input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--key);cursor:pointer}
+.ctl small{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--soft);font-size:13px;margin:-5px 0 6px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.chk input{width:22px;height:22px;accent-color:var(--key);flex:none}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650;color:var(--soft)}details summary::before{content:"+";width:22px;font-size:20px}details[open] summary::before{content:"−"}
+.bar{display:grid;grid-template-columns:minmax(0,9.8em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;width:100%;text-align:start;border:0;border-radius:8px;padding:3px 8px;min-height:40px;line-height:1.25}
+.bar:hover{background:#ffffff10}.bar[aria-pressed=true]{background:#ffc93326;color:var(--ink);box-shadow:inset 0 0 0 2px var(--key)}
+.bar b{font-variant-numeric:tabular-nums;text-align:end}
+.bar span:first-child{font-size:15px}
+.tr{position:relative;height:16px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--line) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
+.tr i{position:absolute;top:2px;bottom:2px;border-radius:3px}
+.tr u{position:absolute;top:7px;height:2px;background:var(--ink);opacity:.75}
+.card{background:var(--bg);border-radius:14px;padding:14px 16px;display:grid;gap:8px}
+.card p{margin:0}.soft{color:var(--soft)}.sm{font-size:14px}
+.page{max-width:1160px;margin:0 auto;padding:clamp(24px,4vw,48px) max(16px,3vw) 64px}
+.page h2{margin-bottom:12px;max-width:24em}.page>p{max-width:46em;margin:0 0 20px}
+.page h3{font-size:21px;margin:40px 0 12px}
+.rows{display:grid;gap:2px}
+.row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,2fr);gap:8px 28px;background:var(--deep);padding:18px 20px}
+.row:first-child{border-radius:14px 14px 0 0}.row:last-child{border-radius:0 0 14px 14px}
+.row h4{margin:0;font-size:18px;line-height:1.35}.row p{margin:0 0 6px}
+.say{font-size:18px;font-weight:650;line-height:1.45}
+.gr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:10px 0 0;font-size:15px}.gr dt{color:var(--soft)}.gr dd{margin:0;font-weight:700}
+.g0{color:#7fe0b0}.g1{color:var(--key)}.g2{color:var(--short)}.g3{color:var(--soft)}
+.big{font-size:30px;font-weight:750;line-height:1.1;font-variant-numeric:tabular-nums}
+ol.plan{list-style:none;margin:0;padding:0;counter-reset:p;display:grid;gap:2px}
+ol.plan li{counter-increment:p;display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,2fr);gap:4px 16px;background:var(--deep);padding:16px 20px}
+ol.plan li::before{content:counter(p);font-size:26px;font-weight:750;color:var(--key);line-height:1.1}
+ol.plan b{font-size:18px}ol.plan p{margin:0}
+pre{overflow-x:auto;background:var(--deep);border-radius:14px;padding:18px 20px;font:14px/1.6 ui-monospace,Menlo,Consolas,"Noto Sans Mono CJK KR",monospace}
+#load{pointer-events:none;position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--soft);z-index:1}
+@media(max-width:860px){
+ #move.on{display:block;height:auto}
+ .stage{height:min(54vh,480px);position:sticky;top:0;z-index:3}.top{inset:10px 16px auto}.top h2{font-size:21px}.top p,.key{font-size:14px;margin-top:3px}
+ nav{margin-inline:-8px}nav a{padding:10px 8px;font-size:15px}
+ .views{inset:auto 12px 8px}.views button{padding:4px 12px}
+ .row,ol.plan li{grid-template-columns:minmax(0,1fr)}ol.plan li{grid-template-columns:34px minmax(0,1fr)}ol.plan p{grid-column:2}
+ .side{padding-top:18px;overflow:visible}
+}
+ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-radius:0 0 14px 14px}
+</style></head><body>
+<header><h1>움직임 연결 도감 견본</h1><nav aria-label="화면"><a href="#move">움직여 보기</a><a href="#check">계산 확인</a><a href="#chain">먼 부위 연결</a><a href="#plan">개발 순서</a></nav></header>
+<section id="move">
+ <div class="stage" id="stage"><div class="top"><h2 id="head" aria-live="polite">어깨 모형을 불러오는 중이에요</h2><p id="sub"></p><div class="key"><span><i style="background:#2f9eff"></i>길어짐</span><span><i style="background:#ff6b29"></i>짧아짐</span><span><i style="background:#cc998a"></i>거의 그대로</span></div></div><div id="load"></div>
+ <div class="views" id="views"></div></div>
+ <div class="side">
+  <div><h3>예시 자세</h3><div class="btns" id="pre"></div></div>
+  <div class="ctl" id="ctl"></div>
+  <div class="card" id="card"></div>
+  <div><h3 id="listh">쉬는 자세와 비교한 근육 길이</h3><div id="list"></div><p class="soft sm">막대는 갈래 평균이고, 흰 선은 같은 근육 안에서 갈래마다 다른 범위예요. 3% 안쪽은 "거의 그대로"로 봐요.</p></div>
+  <p class="soft sm">개발 중인 견본이에요. 근육 살의 모양은 설명용이고, 숫자는 부착점 사이의 가장 짧은 길로 계산해요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
+ </div>
+</section>
+<section id="check"><div class="page">
+ <h2>세 예시 모두 근육이 길어져요. 다만 외회전의 몫은 이 모형으로 확인하지 못했어요</h2>
+ <p>아래 숫자는 이 페이지가 지금 계산한 값이에요. 쉬는 자세에서의 길이를 0%로 봐요.</p>
+ <div class="rows" id="ex"></div>
+ <h3>발표된 연구와 견주기</h3><p class="soft">PubMed에서 찾은 논문의 초록과 비교했어요. 전문은 읽지 못했어요.</p><div class="rows" id="lit"></div>
+ <h3>이 숫자를 볼 때 알아 둘 점</h3>
+ <div class="rows">
+  <div class="row"><h4>길이는 힘이 아니에요</h4><p>길어지면서 힘을 쓰는 근육도 있어요. 이 화면은 어느 근육이 일하는지는 계산하지 않아요.</p></div>
+  <div class="row"><h4>한 사람의 모형이에요</h4><p>뼈 모양과 부착점은 모형 하나의 값이에요. 퍼센트의 크기보다 방향과 순서를 보세요.</p></div>
+  <div class="row"><h4>힘줄까지 합친 길이예요</h4><p>근육 살만의 늘어남은 더 클 수 있어요. 마디(근절) 길이나 당기는 느낌은 알 수 없어요.</p></div>
+  <div class="row"><h4>아직 약한 곳</h4><p>팔을 옆으로 120° 넘게 들고 돌릴 때 극상근·견갑하근·소원근 값이 튈 수 있어요. 몸통과 아래팔 돌림은 움직이지 않아요.</p></div>
+ </div><p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
+</div></section>
+<section id="chain"><div class="page">
+ <h2>먼 부위 연결은 계산이 아니라 연구 근거로 보여 줘요</h2>
+ <p>근막과 슬링은 "이어져 있다", "힘이 전해진다", "치료에 도움이 된다"가 서로 다른 말이에요. 그래서 세 가지를 따로 매겼어요. 등급은 초록만 읽고 붙인 초안이라 물리치료사의 확인이 필요해요. "모름"은 이번에 찾은 연구로는 답할 수 없다는 뜻이에요.</p>
+ <div class="rows" id="ch"></div>
+ <h3>모든 연결에 함께 붙일 문장</h3>
+ <p class="say">"이어져 있다는 것과, 거기를 치료하면 여기가 낫는다는 것은 다른 이야기예요."</p>
+ <p>같은 사슬 안에서 한 곳에 힘을 주면 먼 곳이 더 뻣뻣해진다는 메타분석이 있어요. 힘주기는 확실성이 중간, 늘이기는 매우 낮음이에요(<a href="https://doi.org/10.1186/s40798-026-01030-z">Kretschmer 2026</a>). 외측 슬링(중둔근과 반대쪽 내전근)은 이번 검색에서 근거 논문을 찾지 못해 표에 넣지 않았어요.</p><p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
+</div></section>
+<section id="plan"><div class="page">
+ <h2>계산은 이 저장소에서 하고, 근육 이름표는 근육 작용 도감에서 가져와요</h2>
+ <p>도감은 GIF와 동영상만 약 180MB인 완성된 갤러리이고, 이 툴은 브라우저에서 바로 계산하는 프로그램이에요. 한곳에 두면 툴을 고칠 때마다 도감 사이트도 다시 배포돼요.</p>
+ <h3>만드는 순서</h3><ol class="plan" id="pl"></ol>
+ <h3>근육 작용 도감과 이어 쓰기</h3><div class="rows" id="rp"></div>
+ <h3>자료 구조</h3>
+ <p>계산하는 값과 근거로 매기는 값을 파일부터 나눠요. 화면에서도 색 채움은 계산, 점선은 연결로 구분해요.</p>
+<pre>model/        3D 원본에서 뽑은 뼈, 근육 살, 부착점 (CC BY-SA 4.0)
+  muscles.json  { id: "triceps-brachii/long", atlas: "triceps-brachii",
+                  from: "scapula", to: "ulna", strands: [...], wraps: [...] }
+poses.json    { id: "overhead-elbow-flex", joints: { elev: 150, elbow: 120 },
+                ko: "팔을 들고 팔꿈치 굽히기" }
+length/       계산 결과. 사람이 고치지 않아요
+activation/   어느 근육이 힘을 쓰는지. 근전도 연구가 있을 때만, 출처와 함께
+links.json    { from: "latissimus-dorsi", to: "gluteus-maximus", side: "반대쪽",
+                structure: "강함", force: "중간", effect: "모름",
+                sources: ["10.1016/j.jbiomech.2012.11.044"], lay: "..." }
+checks/       방향 검사와 물리치료사 판정표</pre>
+<p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
+
+</div></section>
+<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="view.js"></script><script src="content.js"></script><script src="app.js"></script>
+</body></html>
