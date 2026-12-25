@@ -11,5 +11,5 @@
  "track": {"frame": "F", "bone": 1, "pick": [-0.1161, 0.0318, 0.4581], "label": "무릎 바깥쪽"},
  "strands": {"order": [0, 1], "names": ["1 위쪽", "2 아래쪽"], "end": "a", "mark_at": [0.28, 0.52]},
  "joints": [{"name": "고관절", "a": 0, "b": 1, "at": [-0.08206, 0.00485, 0.85773], "frames": ["P", "F"], "max_mm": 2.0}],
- "text": {"title": "궁둥구멍근 (이상근)", "latin": "Musculus piriformis", "part": "오른쪽 고관절 · 90° 굴곡", "phase": ["시작 자세", "외전", "외전 정점", "시작 자세로 복귀"], "angle": "외전 각도", "motion": "굴곡위 고관절 외전", "chart": "가닥별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"}
+ "text": {"title": "궁둥구멍근 (이상근)", "latin": "Musculus piriformis", "part": "오른쪽 고관절 · 90° 굴곡", "phase": ["시작 자세", "외전", "외전 정점", "시작 자세로 복귀"], "angle": "외전 각도", "motion": "굴곡위 고관절 외전", "note": ["깊은 굴곡(약 75~90° 이상)에서는", "외회전 → 내회전 작용으로 바뀜"], "chart": "가닥별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"}
 }

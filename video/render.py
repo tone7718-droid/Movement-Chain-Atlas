@@ -146,6 +146,7 @@ def hud(S,im,i,j,tr,marks):
     a=S.fr[i]['angle']; am=S.fr[-1]['angle']; T(52,384,X['angle'],23); T(322,386,f"{abs(a):.0f}°",38,'Bold',a='rs'); LN([(53,412),(321,412)],(211,225,233),6); x=53+268*a/am; LN([(53,412),(x,412)],(18,99,179),6); dot(x,412,8,(18,99,179))
     # 함께 일어난 회전: 숫자는 모형에서 잰 정점의 값
     for r,l in enumerate(S.C.get('accompany',[])): T(52,447+r*24,' · '.join(f"{m['name']} 약 {abs(S.mixed(m['of'])):.0f}°" for m in l)+' 동반',18,'SemiBold',soft)
+    for r,l in enumerate(X.get('note',[])): T(52,447+(len(S.C.get('accompany',[]))+r)*24,l,18,'SemiBold',soft)  # 화면에 꼭 밝혀야 하는 설명 줄
     # 가닥별 길이 변화. order에 [0,1]처럼 묶어 적으면 갈래 하나로 보고 평균을 적는다
     ds=[s['d'] for st in S.fr[i]['st'] for s in st]; O=S.C['strands']; bz=O.get('bar',{}); grp=[g if isinstance(g,list) else [g] for g in O['order']]; ds={k:np.mean([ds[q] for q in g]) for g in grp for k in g}; y=690+(8-len(O['order']))*25-22*max(0,len(X['chart_note'])-2); T(52,y,X['chart'],24,'Bold'); y+=16; cx=bz.get('zero',212); sc=bz.get('px_per_pct',2.05)
     LN([(cx,y),(cx,y+len(O['order'])*25+4)],(170,184,196),1.5)
@@ -157,7 +158,7 @@ def hud(S,im,i,j,tr,marks):
     for r,s in enumerate(X['chart_note']): T(52,yy+r*22,s,18,'SemiBold',ink)
     for k,(x,y0) in marks.items(): c=tuple(int(z) for z in cmap(ds[k],S.ck)); dot(x,y0,12,c,(255,255,255),2); T(x,y0+.5,str(next(r for r,g in enumerate(grp) if k in g)+1),15,'Bold',(255,255,255),'mm')
     if tr is not None:
-        t=S.C['track']; x,y0=tr[i]; T(52,520,t['label'],24,'Bold'); w=d.textlength(t['label'],font('Bold',24*q))/q+52+14; p=[(w,511),(max(w+60,360),511),(x,y0)]; LN(p,(255,255,255),6); LN(p,(23,73,133),2.5); LN([tuple(v) for v in tr],(255,255,255),10)
+        t=S.C['track']; x,y0=tr[i]; ly=t.get('label_y',520); T(52,ly,t['label'],24,'Bold'); w=d.textlength(t['label'],font('Bold',24*q))/q+52+14; p=[(w,ly-9),(max(w+60,360),ly-9),(x,y0)]; LN(p,(255,255,255),6); LN(p,(23,73,133),2.5); LN([tuple(v) for v in tr],(255,255,255),10)
         s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(tr,axis=0),axis=1))]; e=s[-1]
         for a0 in np.arange(0,e,13): b=np.linspace(a0,min(e,a0+5),3); LN(list(zip(np.interp(b,s,tr[:,0]),np.interp(b,s,tr[:,1]))),(33,97,174),5)
         if i: LN([tuple(v) for v in tr[:i+1]],(0,91,187),6)

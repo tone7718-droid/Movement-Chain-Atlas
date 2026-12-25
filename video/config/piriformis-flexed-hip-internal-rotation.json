@@ -1,0 +1,15 @@
+{
+ "id": "piriformis-flexed-hip-internal-rotation",
+ "model": "regions/leg.json",
+ "muscles": ["piri"],
+ "movement": {"from": {"hip": 90, "knee": 90}, "to": {"irot": 40}, "steps": 60},
+ "tendon": {"mm": {"piri": [0, 25]}, "source": ["이는곳: 엉치뼈 앞면에 살로 붙는다고 보고 0.", "닿는곳: 큰돌기에 힘줄로 붙는 것은 확인(Windisch 2007, 10.1007/s00276-006-0169-x, 초록). 초록에 힘줄 길이가 없어 25mm는 추정."]},
+ "timeline": {"fps": 30, "frames": 150, "hold_start": 7, "hold_end": 15},
+ "camera": {"dir": [-0.3, 1, 0.62], "target": [-0.09, 0.0, 0.88], "at": [0.55, 0.5], "width": 1.03, "fade_top": [-0.2, -0.1], "fade_bottom": [0.86, 0.95]},
+ "bones": [{"i": 0, "name": "골반"}, {"i": 1, "name": "넙다리뼈", "moving": true}, {"i": 3, "name": "무릎뼈", "moving": true}, {"i": 4, "name": "정강뼈·종아리뼈", "moving": true}, {"i": 5, "name": "목말뼈", "moving": true}, {"i": 6, "name": "발뼈", "moving": true}],
+ "angle": {"type": "plane", "in": "P", "frame": "F", "a": [-0.0319, 0.0353, 0.465], "b": [-0.1161, 0.0318, 0.4581], "axis": [-0.0149, 0.997, 0.0754], "note": "안쪽·가쪽위관절융기를 이은 선이, 90° 굽힌 허벅지의 긴 축 둘레로 돈 각"},
+ "track": {"frame": "T", "bone": 4, "pick": [-0.1085, 0.0542, 0.0647], "label": "가쪽 복사뼈", "label_y": 720},
+ "strands": {"order": [0, 1], "names": ["1 위쪽", "2 아래쪽"], "end": "a", "mark_at": [0.2, 0.6]},
+ "joints": [{"name": "고관절", "a": 0, "b": 1, "at": [-0.08206, 0.00485, 0.85773], "frames": ["P", "F"], "max_mm": 2.0}],
+ "text": {"title": "궁둥구멍근 (이상근)", "latin": "Musculus piriformis", "part": "오른쪽 고관절 · 90° 굴곡", "phase": ["시작 자세", "내회전", "내회전 정점", "시작 자세로 복귀"], "angle": "내회전 각도", "motion": "굴곡위 고관절 내회전", "note": ["깊은 굴곡(약 75~90° 이상)에서는", "외회전 → 내회전 작용으로 바뀜"], "chart": "가닥별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"}
+}
