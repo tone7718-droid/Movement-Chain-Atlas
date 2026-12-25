@@ -8,7 +8,7 @@ const JOINTS=[['neck','경추','목',3],['trunk','체간','몸통',1],['hip','�
 ['shoulder','견관절','어깨',3],['scapula','견갑골','어깨뼈',3],['elbow','주관절','팔꿈치',3],['forearm','전완','아래팔',1],['wrist','손목관절','수관절',1]];
 // 처음 열 때 필요한 부위만 받는다. arm은 engine.js, 나머지는 chain.js로 계산한다
 const REGION={shoulder:'arm',scapula:'arm',elbow:'arm',hip:'leg',knee:'leg',ankle:'leg',forearm:'fore',wrist:'fore',neck:'spine',trunk:'spine'},FILES={arm:'model.json',leg:'regions/leg.json',fore:'regions/fore.json',spine:'regions/spine.json'};
-const NOTE={neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'어깨뼈를 기울일 때 갈비뼈를 파고들지 않도록 빗장뼈가 함께 움직여요. 후방경사는 빗장뼈가 뒤로 가는 몫이 커서, 방향만 보고 크기는 참고만 하세요.'};
+const NOTE={neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'후방경사는 빗장뼈를 멈추고 계산해요. 아래각이 갈비뼈를 파고들지 않도록 어깨뼈가 안쪽으로 9°쯤 함께 도는데, 사람을 잰 값보다 커요. 하부 승모근, 능형근, 견갑거근이 길어지는 것은 이 돌림 때문이에요. 전방경사에는 빗장뼈가 앞으로 가는 몫이 남아 있어서 방향만 보세요.'};
 const B=(id,joint,ko,lay,key,from,to,def,cam,movers,x={})=>({id,joint,ko,lay,key,from,to,def,cam,movers,state:'draft',...x});
 /* 다리·아래팔·척추. from에서 to까지 max도로 나눈다. aux: 함께 정하는 다른 관절의 자세(두 관절 근육 때문에 필요). 첫 값이 기본.
    movers에서 뺀 것: 도감에서 굽힌 자세의 작용이거나 다른 섬유(앞·뒤, 위·아래)의 작용인 근육. */
@@ -72,7 +72,6 @@ const WHY={
 'neck-rotation-right/spcol':'짧아지지만 기준에 조금 못 미쳐요. 목 돌림의 대부분이 이 근육 위쪽(고리뼈와 중쇠뼈 사이)에서 일어나서예요.',
 'knee-flexion/sart':'무릎을 편 자세에서는 힘줄이 굽힘 축보다 앞을 지나 길어지다가, 60°를 넘기면 짧아져요. 이 모형의 봉공근이 앞쪽으로 지나는 탓일 수 있어요.',
 'hip-extension/st':'짧아지지만 신전 각도가 20°로 작아 기준에 조금 못 미쳐요.',
-'shoulder-extension/lat':'엉덩뼈·허리에서 온 갈래는 거의 그대로이고 등뼈에서 온 갈래는 짧아져서 평균이 작아요. 앞으로 든 팔을 되돌리는 동안에는 모든 갈래가 짧아져요.',
 'shoulder-extension/pmaj_s':'이 갈래는 앞으로 든 팔을 중립까지 내릴 때 신전을 도와요. 중립보다 뒤로 가면 늘어나는 게 자연스러워서, 모형보다 비교 기준의 문제로 보여요.',
 'shoulder-extension/tri_o':'중립에서 뒤로 40°까지만 재서 변화가 작아요. 앞으로 든 팔을 되돌리는 동안에는 더 짧아져요.',
 'shoulder-internal-rotation/lat':'닿는곳을 고친 뒤 모든 갈래가 짧아지는 쪽으로 맞았어요. 약 5mm 짧아지지만 근육이 30cm쯤으로 길어서 %로는 작게 나와요.',

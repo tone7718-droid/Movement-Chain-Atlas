@@ -15,8 +15,9 @@ const ID=fr([0,0,0,1],[0,0,0],[0,0,0]), X=[1,0,0],Y=[0,1,0],Z=[0,0,1];
 const NEUTRAL={elev:0,plane:0,rot:0,elbow:0,tilt:0,up:0,prot:0,lift:0,follow:1,fix:0};
 /* 팔을 올릴 때 어깨뼈가 함께 움직이는 양(옆으로 올릴 때는 위팔 가쪽돌림도 최대 45° 함께): fix=1이면 어깨뼈를 멈추고 위팔만 움직인다. 올림각 30°부터 위쪽돌림이 는다.
    뒤쪽기울임과 빗장뼈의 뒤·위 움직임은 따로 더하지 않는다. 위쪽돌림 표(scap.g)가 갈비뼈에 맞춰져 있어서 저절로 따라 나온다.
-   든 팔을 옆으로 벌리면 어깨뼈가 뒤로 모인다(방향은 알려져 있고, 90°에서 8이라는 크기는 가정). 팔을 뒤로 뻗을 때는 앞으로 기울며 뒤로 모인다(40°에서 6씩, 가정). */
-function scapOf(p){const on=p.follow&&!p.fix,e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,r=on?-8*Math.min(1,e/90)*Math.max(0,Math.min(1.25,(p.hz!==undefined?p.hz:p.plane)/90))+Math.min(0,p.elev)*.15:0;return{up:p.up+u,tilt:-p.tilt+(on&&p.elev<0?-p.elev*.15:0),prot:p.prot+r,lift:p.lift}}
+   든 팔을 옆으로 벌리면 어깨뼈가 뒤로 모인다(방향은 알려져 있고, 90°에서 8이라는 크기는 가정). 팔을 뒤로 뻗을 때는 어깨뼈가 뒤로 모인다(40°에서 6, 크기는 가정).
+   이때 기울임은 넣지 않는다: 산 사람을 잰 연구에서는 30°까지 뒤로, 그 뒤에 앞으로 기울었고 크기는 초록에 없다(Shirai 2024, 10.1016/j.jbiomech.2024.112019). */
+function scapOf(p){const on=p.follow&&!p.fix,e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,r=on?-8*Math.min(1,e/90)*Math.max(0,Math.min(1.25,(p.hz!==undefined?p.hz:p.plane)/90))+Math.min(0,p.elev)*.15:0;return{up:p.up+u,tilt:-p.tilt,prot:p.prot+r,lift:p.lift}}
 class Model{
  constructor(m){this.m=m;const J=this.J=m.J;this.upAxis=unit(sub(J.gh,J.elb));this.shaft=m.shaft||[add(J.gh,mul(this.upAxis,-.035)),add(J.elb,mul(this.upAxis,.03))];
   const T0=this.pose(NEUTRAL);
