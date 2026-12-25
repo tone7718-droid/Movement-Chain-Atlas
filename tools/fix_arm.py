@@ -36,6 +36,8 @@ e=V('Subscapularis muscle.er'); ends('subs',ins=[x for x in cut(e,2,seg(4))[::-1
 e=V('Teres minor muscle.er'); ends('tmin',ins=[x for x in cut(e,2,seg(2))[::-1]])
 e=V('Infraspinatus muscle.er'); ends('infra',ins=[x for x in cut(e,2,seg(4))[::-1]])
 e=V('Supraspinatus muscle.er'); ends('supra',ins=cut(e,1,seg(2))[::-1])
+# 위팔두갈래근 긴갈래 둘째 가닥: 끝점이 노뼈목에 있어 닿는곳(노뼈거친면) 부착 부위의 넓이 중심으로. 나머지 가닥의 끝은 이미 그 안에 있다
+e=o['Biceps brachii muscle.er']; q=V('Biceps brachii muscle.er')[e['f']]; w=np.linalg.norm(np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]),axis=1); ends('bic_l',ins=[None,(q.mean(1)*w[:,None]).sum(0)/w.sum()])
 # 작은가슴근: 갈비뼈 3~5번 부착 부위, 부리돌기 부착 부위
 R=[V('Pectoralis minor muscle.'+x) for x in('e2r','e1r','er')]; C=V('Pectoralis minor muscle.or').mean(0)
 ends('pmin',org=[R[0].mean(0),R[1].mean(0),*cut(R[2],1,seg(2))],ins=[C]*4)
