@@ -3,9 +3,12 @@ globalThis.window=globalThis;const fs=require('fs'),R=__dirname+'/../',D=R+'deta
 const {LIST,FILES,region}=Movements,S=globalThis.STUDY,ids=JSON.parse(fs.readFileSync(D+'index.json'));let bad=0;const ck=(ok,t)=>{if(!ok){bad++;console.log('어긋남',t)}};
 const files=fs.readdirSync(D).filter(f=>f.endsWith('.json')&&f!=='index.json').map(f=>f.slice(0,-5));ck(files.sort().join()===[...ids].sort().join(),'index.json과 파일 목록이 다름');
 for(const i of ids){const m=LIST.find(x=>x.id===i);ck(m,i+': 없는 움직임');if(!m)continue;const d=JSON.parse(fs.readFileSync(D+i+'.json')),mus=new Map(JSON.parse(fs.readFileSync(R+FILES[region(m)])).mus.map(u=>[u.id,u.st.length])),n=(d.evidence||[]).length;
- if(d.video)for(const f of[d.video.src,d.video.poster])ck(fs.existsSync(D+'media/'+f),i+': 매체 없음 '+f);
+ for(const v of[].concat(d.video||[],(d.principles||[]).map(p=>p.video).filter(Boolean)))for(const f of[v.src,v.poster])ck(fs.existsSync(D+'media/'+f),i+': 매체 없음 '+f);
  if(d.table)for(const g of d.table.groups)for(const u of g.ids){const k=u.id||u;ck(mus.has(k),i+': 없는 근육 '+k);if(u.st)ck(u.name&&u.st.every(x=>x>=0&&x<mus.get(k)),i+': 없는 가닥이거나 이름이 없음 '+k)}
  if(d.table)ck(d.table.cols?d.table.cols.every(x=>x<=Movements.maxOf(m)):d.table.deg<=Movements.maxOf(m)&&d.table.arm,i+': 표의 각도');
+ const X=d.table&&d.table.flex,U=d.table&&d.table.turn;
+ if(X)ck(X.ids.every(k=>mus.has(k))&&X.moves.every(k=>LIST.some(x=>x.id===k)),i+': 굽힌 자세 표의 근육이나 움직임');
+ if(U)ck(U.ids.every(k=>mus.has(k)&&U.cadaver[k]&&U.cadaver[k].length===U.hip.length)&&U.cadaver.ref<n,i+': 굴곡 각도 표의 칸 수나 근거');
  for(const p of d.principles||[])for(const r of p.refs||[])ck(r>=0&&r<n,i+': 없는 근거 번호 '+r);
  for(const e of d.evidence||[])ck(e.who&&/^10\.\d{4,}\//.test(e.doi)&&['초록','본문','본문 일부'].includes(e.read),i+': 근거에 DOI나 읽은 범위가 없음 '+e.who);
  ck(!(d.evidence||[]).some(e=>e.against)||d.against,i+': 반대 근거가 무엇에 대한 반대인지 없음');
