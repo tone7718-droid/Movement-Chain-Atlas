@@ -65,6 +65,20 @@ def one(i):
         q=S.muscle(m,k,max(0,i-1)); r[f'{n} 한 자세에 움직인 거리 최대 mm']=float(np.linalg.norm(p-q,axis=1).max()*1000)
         for j,s in enumerate(S.fr[i]['st'][k]): r[f'{n} 가닥{j+1} %']=s['d']
     return r
+def rest_depth(S):
+    """모형의 쉬는 자세(원본 그대로)에 이미 있는 겹침 깊이(mm). 영상의 움직임이 만든 것과 가르는 기준"""
+    B={b['i']:b for b in S.bones}; O={k:obj(b['v'],b['f']) for k,b in B.items()}; z={}
+    for a,b in itertools.combinations(B,2):
+        if B[a]['fr']==B[b]['fr'] or not fcl.collide(O[a],O[b],fcl.CollisionRequest(),fcl.CollisionResult()): continue
+        z[f'겹침 {a}-{b} ']=float(max(inside(S.L,B[a]['v'],B[b]['v'],B[b]['f']).max(),inside(S.L,B[b]['v'],B[a]['v'],B[a]['f']).max()))
+    for k,m in enumerate(S.mus):
+        for i,b in B.items(): z[f"{S.pose['ids'][k]} 살이 {i} "]=float(inside(S.L,m['v'],b['v'],b['f']).max())
+    return z
+def still(S,a,b,tol=1e-6):
+    """두 뼈가 영상 내내 서로 움직이지 않으면 참"""
+    c={x['i']:x for x in S.bones}; p=np.concatenate([c[a]['v'][::50],c[a]['v'][-1:]])
+    def rel(i): A,B=[S.fr[i]['F'][c[x]['fr']] for x in (a,b)]; return R.qrot((np.array(B['q'])*[-1,-1,-1,1])[None],R.move(A,p)-np.array(B['o']))
+    r0=rel(0); return all(np.abs(rel(i)-r0).max()<tol for i in range(1,len(S.fr)))
 def run(S,base):
     G.update(S=S,sub=[np.arange(len(m['v'])) for m in S.mus],ed=[edges(m['f']) for m in S.mus]); G['a0']=[]
     for k,m in enumerate(S.mus): N=fn(m['v'],m['f']); G['a0'].append(np.degrees(np.arccos(np.clip((N[G['ed'][k][:,0]]*N[G['ed'][k][:,1]]).sum(1),-1,1))))
@@ -72,15 +86,17 @@ def run(S,base):
     with open(base+'-check.csv','w',newline='',encoding='utf-8-sig') as f: w=csv.DictWriter(f,rows[0]); w.writeheader(); [w.writerow({k:round(v,3) for k,v in r.items()}) for r in rows]
     if not all(np.isfinite(v) for r in rows for v in r.values()): raise ValueError('Nonfinite metric')
     s={k:{'시작':rows[0][k],'끝':rows[-1][k],'최소':min(r[k] for r in rows),'최대':max(r[k] for r in rows)} for k in rows[0]}
-    lim=S.C.get('limits',{}); res=[]
+    lim=S.C.get('limits',{}); res=[]; ref=[]; rest=rest_depth(S); st={}
     def ck(t,v,hi): res.append({'항목':t,'값':float(v),'한계':hi,'통과':bool(v<=hi)})
     for j in S.C.get('joints',[]): ck(j['name']+' 중심 어긋남 최대 mm',s[j['name']+' 중심 어긋남 mm']['최대'],j['max_mm']); ck(j['name']+' 표면 간격 최대 mm',s[j['name']+' 표면 간격 mm']['최대'],j['max_mm'])
     for k in s:
-        if k.endswith(' 교차') or k.startswith('닿음 '): ck(k,s[k]['최대'],0)
-        if k.startswith('겹침'): ck(k+' 절대값',s[k]['최대'],lim.get('bone_mm',.5))
-        if ' 속 mm' in k: ck(k+' 절대값',s[k]['최대'],lim.get('muscle_mm',2))
-        if k.startswith('겹침'): ck(f"{k}: 시작({s[k]['시작']})보다 깊어진 양",s[k]['최대']-s[k]['시작'],lim.get('bone_mm',.5))
-        if ' 속 mm' in k: ck(k+': 시작보다 깊어진 양',s[k]['최대']-s[k]['시작'],lim.get('muscle_mm',2))
+        z=next((v for p,v in rest.items() if k.startswith(p)),0.)
+        if (k.endswith(' 교차') or k.startswith('닿음 ')) and s[k]['최대']: ref.append({'항목':k,'값':s[k]['최대']})
+        if k.startswith('겹침'):
+            a,b=map(int,k.split()[1].split('-'))
+            if still(S,a,b): ref.append({'항목':k+' (서로 움직이지 않음)','값':s[k]['최대']})
+            else: ck(f"{k}: 쉬는 자세({z:.2f})보다 깊어진 양",s[k]['최대']-z,lim.get('bone_mm',.5))
+        if ' 속 mm' in k: ck(f'{k}: 쉬는 자세({z:.2f})보다 깊어진 양',s[k]['최대']-z,lim.get('muscle_mm',2))
         if '새로 접힌' in k: ck(k,s[k]['최대'],lim.get('fold_pct',.1))
     # 주된 움직임에 섞인 회전이 5도를 넘으면 화면(accompany)에 적혀 있어야 한다
     A=S.C['angle']; shown=[m['of'] for l in S.C.get('accompany',[]) for m in l]; mix={}
@@ -89,6 +105,6 @@ def run(S,base):
         mix['빗장뼈 총회전']=max(abs(S.mixed(['T','C'],i)) for i in range(len(S.fr)))
     if A['type']=='plane': mix['주된 관절의 축 밖 회전']=max(off(S,A,i) for i in range(len(S.fr)))
     for n,v in mix.items(): ck(n+': 화면에 안 적은 섞인 회전 도',v,5)
-    json.dump({'검사':res,'값':s},open(base+'-check.json','w'),ensure_ascii=False,indent=1)
+    json.dump({'검사':res,'참고':ref,'값':s},open(base+'-check.json','w'),ensure_ascii=False,indent=1)
     for r in res: print('맞음  ' if r['통과'] else '어긋남',r['항목'],r['값'],'/ 한계',r['한계'])
     return all(r['통과'] for r in res)

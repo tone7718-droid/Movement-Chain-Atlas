@@ -2,7 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import sys,json
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'video'))
+sys.path.insert(0,str(Path(__file__).resolve().parent))
 import promote as p
 from PIL import Image
 with TemporaryDirectory() as tmp:

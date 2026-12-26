@@ -47,11 +47,11 @@ function vid(v){
  return `${v.head?`<h4>${E(v.head)}</h4>`:''}
  <video controls loop muted playsinline preload="none" poster="details/media/${E(v.poster)}" aria-label="${E(v.alt)}"><source src="details/media/${E(v.src)}" type="video/mp4"></video>
  <div class="clipmeta"><b>영상 범위</b> · ${E(v.note)}
- ${clip?.issue?`<p class="limit"><b>모형 검토 중</b> · ${E(clip.issue)}</p>`:''}
+ ${clip?.issue?`<p class="limit"><b>모형의 한계</b> · ${E(clip.issue)}</p>`:''}
  ${rows?`<details><summary>영상 정점의 길이 변화 보기</summary><dl>${rows}</dl>영상 시작 자세 대비 변화율입니다. 음수는 짧아짐, 양수는 길어짐을 뜻합니다.</details>`:''}
  <small>3D 모형 Z-Anatomy, BodyParts3D · 영상 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a></small></div>`
 }
-const top=(D,m,M,run)=>`<h2>${E(Movements.JOINTS.find(j=>j[0]===m.joint)[1])} ${E(m.ko)}</h2>${D.sub?`<p class="soft">${E(D.sub)}</p>`:''}${[].concat(D.video||[]).map(vid).join('')}${D.table?`<h3>근육별 수치</h3><p>표는 원본 모형의 고정된 기준 자세를 사용합니다. 3D 조절값과 독립적입니다.</p>${table(D,M,run,m)}`:''}`;
+const top=(D,m,M,run)=>`<h2>${E(Movements.JOINTS.find(j=>j[0]===m.joint)[1])} ${E(m.ko)}</h2>${D.sub?`<p class="soft">${E(D.sub)}</p>`:''}${[].concat(D.video||[]).map(vid).join('')}${D.table?`<h3>근육별 수치</h3><p>표는 정해진 자세에서 계산한 값. 아래 3D의 각도를 바꿔도 달라지지 않음.</p>${table(D,M,run,m)}`:''}`;
 const cases=a=>(a||[]).map(i=>STUDY.cases.find(c=>c.id===i)).filter(Boolean).map(c=>`<a class="cr" href="#study/${c.id}"><b>${E(c.t)}</b><span>임상 추론 사례. 관찰에서 세운 가설이며 확립된 사실이 아님.</span></a>`).join('');
 const rest=D=>`${D.principles?`<h3>원리</h3>${D.principles.map((p,i)=>`<div class="pn"><b>${i+1}. ${E(p.title)}</b><p>${E(p.text)}</p>${p.video?vid(p.video):''}<p class="soft sm">${refs(D,p.refs)}</p></div>`).join('')}`:''}
 ${D.evidence?`<h3>근거</h3><p class="soft sm">PubMed에서 확인한 논문. 초록만 본 것과 본문을 본 것을 나누어 적음.</p>${D.against?`<p class="sm">${E(D.against)}</p>`:''}<ul class="ev">${D.evidence.map(r=>`<li><span><a href="${url(r)}">${E(r.who)}</a><span class="rd">${E(r.read)}</span>${r.against?'<span class="rd ag">반대 근거</span>':''}${r.caution?` <span class="soft sm">${E(r.caution)}</span>`:''}</span><p>${E(r.text)}</p></li>`).join('')}</ul>`:''}

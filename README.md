@@ -83,12 +83,12 @@ python3 -m http.server
 
 출처와 라이선스는 [ATTRIBUTION.md](ATTRIBUTION.md)에 있습니다.
 
-### 관절 보정안과 회귀 검사
-
-동작 화면에서 ‘관절 보정안 비교’를 누르거나 주소의 # 앞에 `?fit=1`을 붙입니다. 원본이 기본값입니다. 보정은 3D 시험용이며 임상 추론 실험과 상세 표는 원본 기준입니다. 영상 수치는 각 영상의 시작과 정점 기준입니다. [영상 검사와 교체 절차](video/README.md)를 참고하세요.
+### 검사
 
 ```sh
 for script in checks/*.js; do node "$script" || exit 1; done
 # pip install playwright 후 playwright install chromium
 python checks/browser.py
 ```
+
+영상 아래의 "모형의 한계"와 가닥별 수치는 `clip-info.js`에 있습니다. 영상이나 포스터가 바뀌면 `checks/details.js`가 알려 줍니다.

@@ -118,7 +118,7 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
 @media(max-width:860px){
  /* 휴대폰: 움직임 고르기 → 영상·표 → 3D와 각도 → 막대 → 원리·근거·판단. 원리부터는 붙어 있는 3D를 덮고 올라온다 */
  #move.on.det{display:flex;flex-direction:column}.det .side{display:contents}.det .side>*{order:4;padding:0 16px;background:var(--deep)}
- .det .side>:first-child{order:1;padding-block:18px}.det #dv{order:2;padding-bottom:24px}.det .stage{order:3;flex:none}.det #fitbox{padding-top:18px}.det #ctl{padding-top:8px}.det #lists{padding-block:18px}
+ .det .side>:first-child{order:1;padding-block:18px}.det #dv{order:2;padding-bottom:24px}.det .stage{order:3;flex:none}.det #ctl{padding-top:18px}.det #lists{padding-block:18px}
  .det #dm,.det #ft{order:5;position:relative;z-index:4}.det #ft{order:6;padding-block:32px}.det #dm h3{scroll-margin-top:16px}
 }
 .pending canvas{visibility:hidden;pointer-events:none}
@@ -137,7 +137,7 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
  <div class="side">
   <div><div class="seg" id="jo" role="group" aria-label="관절"></div><div class="btns" id="mv" role="group" aria-label="움직임"></div></div>
   <div id="dv" hidden></div>
-  <div id="fitbox" class="clipmeta"></div><div class="ctl" id="ctl"></div>
+  <div class="ctl" id="ctl"></div>
   <div id="lists"></div>
   <div id="dm" hidden></div>
   <div id="ft">

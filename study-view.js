@@ -91,7 +91,7 @@ const psel=(v,at)=>`<select ${at}><option value="">아직 모름</option>${S.pri
 function notes(){const g=[...S.principles.map(p=>[p.id,p.t]),['','아직 모름']].map(([k,t])=>[t,own.filter(c=>(c.p||'')===k)]).filter(x=>x[1].length),un=own.filter(c=>!c.p).length;
  return`<h2>내 노트</h2><p>떠오르는 경험을 정리하지 말고 한 줄로 적으세요. 이 브라우저에만 저장되고, 사이트를 보는 다른 사람에게는 보이지 않아요.</p>
 <form id="qf" class="lf"><label class="wide">이럴 때 이렇게 하니 이렇게 되더라<textarea name="see" required maxlength="400" placeholder="환자 이름, 연락처, 등록번호는 적지 마세요"></textarea></label><label class="wide">가까운 원리${psel('','name="p"')}</label><div class="btns wide"><button class="go">노트 저장</button></div><p class="soft sm wide" id="nm" role="status"></p></form>
-${own.length?'':'<p class="soft">아직 노트가 없어요.</p>'}${un>=3&&un*2>=own.length?`<p class="stop">노트 ${own.length}개 가운데 ${un}개가 어느 원리에도 들어가지 않았어요. 노트가 아니라 원리 분류를 고칠 때일 수 있어요.</p>`:''}
+${own.length||unreadable?'':'<p class="soft">아직 노트가 없어요.</p>'}${un>=3&&un*2>=own.length?`<p class="stop">노트 ${own.length}개 가운데 ${un}개가 어느 원리에도 들어가지 않았어요. 노트가 아니라 원리 분류를 고칠 때일 수 있어요.</p>`:''}
 ${g.map(([t,L])=>`<h3>${t} <span class="soft">${L.length}</span></h3><div class="crs">${L.map(c=>`<a class="cr" href="#study/${E(c.id)}"><b>${E(c.see)}</b><span>${ready(c)?`검사 정함, 기록 ${log.filter(r=>r.c===c.id).length}번`:'검사를 아직 정하지 않았어요'} · 대표 사례 조건 ${(c.chk||[]).filter(Boolean).length}/3</span></a>`).join('')}</div>`).join('')}
 <h3>옮기고 지키기</h3><p class="soft" id="im" role="status">브라우저 기록을 지우면 노트도 함께 사라져요. 가끔 내려받아 두세요.</p><div class="btns"><button data-out>노트 내려받기</button><label class="fb" tabindex="0">노트 불러오기<input type="file" id="fi" accept=".json,application/json" hidden></label></div>`}
 const design=c=>`<h3>검사 정하기</h3><p class="soft">다른 설명과 조건을 정하면 결과를 기록할 수 있어요.</p><form id="nf" class="lf"><label class="wide">지금의 설명<textarea name="why" required maxlength="400">${E(c.why)}</textarea></label><label class="wide">다른 설명(한 줄에 하나, 두 개 이상)<textarea name="alt" required></textarea></label><label class="wide">어떻게 가려낼까(한 줄에 하나)<textarea name="test" required></textarea></label><label>무엇을 재나<input name="unit" required maxlength="40" placeholder="예: 통증(0~10)"></label><label>좋아진 방향<select name="up"><option value="1">클수록 좋음</option><option value="0">작을수록 좋음</option></select></label><label class="wide">조건(쉼표로 나눔, 첫째가 기준)<input name="cond" required placeholder="그대로, 손만 대기, 치료 직후"></label><div class="btns wide"><button class="go">검사 저장</button></div><p class="soft sm wide" id="nm" role="status"></p></form>`;
@@ -99,11 +99,14 @@ const mine=c=>`<h2>${E(c.see)}</h2><div class="lf" style="margin-bottom:24px"><l
 ${ready(c)?`<div class="card" style="margin-bottom:12px"><p class="soft sm">지금의 설명</p><p class="say">${E(c.why)}</p></div><h3>다른 설명</h3><ul class="st">${c.alt.map(a=>`<li>${E(a)}</li>`).join('')}</ul>${test(c)}${grades(c)}`:design(c)}
 <h3>대표 사례로 올릴 만한가</h3>${CHK.map((t,i)=>`<label class="chk"><input type="checkbox" data-k="${i}" ${(c.chk||[])[i]?'checked':''}>${t}</label>`).join('')}<p class="soft sm">세 가지를 모두 채운 것만 공개 사례 후보로 봐요. 저절로 공개되지는 않아요.</p><div class="btns" style="margin-top:20px"><button data-rm>이 노트 지우기</button></div>`;
 let sub='';
-function render(){const p=PR[sub],c=all().find(c=>c.id===sub);if(c)cur=c.id;$('st').innerHTML=(unreadable?'<p role="alert">저장소를 읽지 못했어요. 기존 자료 보호를 위해 쓰기를 중지했어요.</p>':'')+top(sub==='notes'||c&&c.own?'notes':'home')+(sub==='notes'?notes():p?principle(p):c?(c.own?mine(c):detail(c)):home())+foot;lab()}
+function render(){const p=PR[sub],c=all().find(c=>c.id===sub);if(c)cur=c.id;$('st').innerHTML=(unreadable?'<div class="card" role="alert" style="margin-bottom:16px"><p>저장된 노트를 읽지 못했어요. 자료를 지키려고 새로 쓰기를 멈췄어요. 원본을 먼저 내려받으세요.</p><div class="btns"><button data-raw>깨진 원본 내려받기</button><button data-wipe hidden>비우고 새로 시작</button></div></div>':'')+top(sub==='notes'||c&&c.own?'notes':'home')+(sub==='notes'?notes():p?principle(p):c?(c.own?mine(c):detail(c)):home())+foot;lab()}
 function sync(){for(const k of['tilt','lift','up']){if($('s-'+k)){$('s-'+k).value=P[k];$('o-'+k).textContent=P[k]+'°'}}document.querySelectorAll('#st [data-a]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.a===P.ax));document.querySelectorAll('#st [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===P.view));draw()}
-function backup(data){
+const KEYS=[KEY,'mca-own','mca-log'];
+// 읽지 못한 자료는 해석하지 않고 저장된 글자 그대로 내보낸다
+function rawBackup(){try{backup({v:'raw',raw:Object.fromEntries(KEYS.map(k=>[k,localStorage.getItem(k)]))},'clinical-notes-raw.json');return true}catch{return false}}
+function backup(data,name='clinical-notes.json'){
  const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
- const a=document.createElement('a');a.href=u;a.download='clinical-notes.json';a.click();
+ const a=document.createElement('a');a.href=u;a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(u),1000)
 }
 function save(nextOwn,nextLog,done){
@@ -150,6 +153,8 @@ function wire(el){
   else if(d.del){const y=scrollY;save(own,log.filter(r=>String(r.i)!==d.del),()=>{render();scrollTo(0,y)})}
   else if('rm'in d){if(confirm('이 노트와 여기에 적은 기록을 모두 지울까요?'))
    save(own.filter(c=>c.id!==cur),log.filter(r=>r.c!==cur),()=>{location.hash='study/notes'})}
+  else if('raw'in d||'out'in d&&unreadable){if(rawBackup())document.querySelector('#st [data-wipe]').hidden=false}
+  else if('wipe'in d){if(confirm('내려받은 파일을 확인했나요? 이 브라우저에 저장된 노트를 비우고 새로 시작해요.')){try{KEYS.forEach(k=>localStorage.removeItem(k));version=null;unreadable=false;own=[];log=[];render()}catch{}}}
   else if('out'in d)backup({v:2,own,log})});
  el.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),c=C(),y=scrollY;
   if(e.target.id==='lf'){const x=c.cond.map((_,i)=>f.get('x'+i)===''?null:+f.get('x'+i));if(x.slice(1).every(v=>v==null)){$('lm').textContent='기준 말고 조건을 하나 더 적어 주세요.';return}

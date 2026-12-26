@@ -23,8 +23,8 @@ Linux와 Python 3.10 이상에서 실행합니다. 렌더링과 검사는 fork�
 ```sh
 python video/surface.py /tmp/original.csv
 ATLAS_FIT=1 python video/surface.py /tmp/fit.csv
-python checks/fit.py
-python checks/promotion.py
+python video/test_fit.py
+python video/test_promotion.py
 # 실제 반영할 때만 출력된 후보 경로를 지정합니다.
 python video/promote.py video/staging/candidate-XXXX
 node checks/details.js
@@ -46,6 +46,13 @@ node checks/details.js
 - **힘줄**은 설정의 `tendon.mm`에 근육마다 `[이는곳, 닿는곳]` 길이(mm)로 적습니다. 적지 않은 끝은 0이라 살로 바로 붙습니다. 근거나 "추정"은 `tendon.source`에 적습니다. 그림에만 쓰고 길이 계산에는 쓰지 않습니다. 프레임마다 그때의 가닥 길이로 비율을 다시 계산하므로, 가닥이 짧아져도 힘줄은 정한 mm로 남고 살만 짧아져 보입니다. 표의 %와 색은 힘줄을 포함한 가닥 전체의 길이 변화 그대로입니다.
 - `avoid`에 적은 뼈 속으로 살이 들어가면 그림에서만 비켜 줍니다. 길이는 바뀌지 않습니다.
 - 견갑골 상방회전 16°쯤부터 견갑골 앞면이 갈비뼈에 닿고, 정점에서 최대 3.5mm 겹칩니다. 모형의 움직임에서 온 것이라 영상에서 고치지 않았고 검사에 "어긋남"으로 남겨 두었습니다. 화면에서는 가려져 보이지 않습니다.
+
+### 무엇을 어긋남으로 보나
+
+- **뼈끼리:** 영상에서 서로 움직이는 두 뼈만 판정합니다. 겹친 깊이에서 모형의 쉬는 자세에 원래 있던 깊이를 뺀 값이 한계(`bone_mm`)를 넘으면 어긋남입니다.
+- **근육과 뼈:** 붙는 곳은 원래 뼈에 묻혀 있으므로, 쉬는 자세보다 깊어진 양이 한계(`muscle_mm`)를 넘으면 어긋남입니다.
+- **판정하지 않고 "참고"로만 남기는 것:** 단순히 닿았는지(교차, 닿음), 영상 내내 서로 움직이지 않는 뼈의 겹침(예: 발뼈끼리). 값은 `-check.json`의 "참고"와 CSV에 그대로 있습니다.
+- 한계값은 예전과 같습니다.
 
 ## 기존 영상의 검사 기록 (이전 검사 방식)
 

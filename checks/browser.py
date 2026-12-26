@@ -34,14 +34,14 @@ with sync_playwright() as pw:
         page.wait_for_function("id=>document.querySelector('[data-m][aria-pressed=true]')?.dataset.m===id && !!document.querySelector('#deg')",arg=name)
         assert page.evaluate('document.body.scrollWidth')<=390,name
     print('Routes passed',flush=True)
-    goto('?fit=1#hip-external-rotation')
+    goto('#hip-external-rotation')
     page.wait_for_selector('#dv video')
-    assert '시험' in page.inner_text('#fitbox')
+    assert '모형의 한계' in page.inner_text('#dv')
     assert page.locator('#move video').count()==3
     page.evaluate("document.querySelectorAll('video')[0].play()")
     page.evaluate("document.querySelectorAll('video')[1].play()")
     assert page.evaluate("document.querySelector('video').paused")
-    print('Preview + playback passed',flush=True)
+    print('Playback passed',flush=True)
     page.evaluate("location.hash='study/notes'")
     page.fill('#qf textarea','저장 시험')
     page.click('#qf button')
@@ -58,6 +58,21 @@ with sync_playwright() as pw:
     page.reload(wait_until='domcontentloaded')
     page.wait_for_selector('#lf')
     assert page.evaluate("JSON.parse(localStorage['mca-notes-v2']).own[0].cond.length")==2
+    # 깨진 저장 자료: 원본을 그대로 내려받아야 하고, 그 뒤에만 비울 수 있다
+    page.evaluate("localStorage['mca-notes-v2']='{broken'")
+    page.reload(wait_until='domcontentloaded')
+    page.wait_for_selector('[data-raw]')
+    assert page.locator('[data-wipe]').is_hidden()
+    with page.expect_download() as got: page.click('[data-raw]')
+    assert '{broken' in __import__('json').loads(open(got.value.path(),encoding='utf-8').read())['raw']['mca-notes-v2']
+    assert page.evaluate("localStorage['mca-notes-v2']")=='{broken'
+    page.once('dialog',lambda d:d.accept())
+    page.click('[data-wipe]')
+    page.wait_for_function("!document.querySelector('[data-raw]')")
+    page.evaluate("location.hash='study/notes'")
+    page.fill('#qf textarea','다시 시작')
+    page.click('#qf button')
+    page.wait_for_function("localStorage['mca-notes-v2']?.includes('다시 시작')")
     assert not errors,errors
     print('Notes passed')
     browser.close()

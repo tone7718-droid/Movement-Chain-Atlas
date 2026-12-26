@@ -3,7 +3,6 @@ const $=i=>document.getElementById(i),{Model,scapOf}=MuscleModel,{JOINTS,LIST,WH
 const href=d=>d.startsWith('pubmed:')?'https://pubmed.ncbi.nlm.nih.gov/'+d.slice(7)+'/':'https://doi.org/'+d;
 const JOSA=(w,a,b)=>w+((w.charCodeAt(w.length-1)-0xAC00)%28?a:b);
 const JN=Object.fromEntries(JOINTS.map(j=>[j[0],j[1]])),byId=Object.fromEntries(LIST.map(m=>[m.id,m])),full=m=>`${JN[m.joint]} ${m.ko}`;
-const fit=new URLSearchParams(location.search).get('fit')==='1';
 const FIRST=byId_('shoulder-flexion');let M,V,mv=FIRST,deg=mv.def,opt={},focus=null,ln=null,cv={},tw=0,U={},MS={},cross={};
 function byId_(i){return LIST.find(m=>m.id===i)}
 const F1=(d,f=3)=>f<3?(Math.abs(d)<.05?'0%':(d>0?'+':'−')+Math.abs(d).toFixed(1)+'%'):Math.abs(d)<.5?'0%':fmt(d),col=(d,f=3)=>d>=f?'var(--long)':d<=-f?'var(--short)':'var(--soft)';
@@ -80,7 +79,7 @@ async function pick(m,anim){
  $('stage').classList.add('pending');
  $('head').textContent=full(m);
  $('sub').textContent='모형을 불러오는 중이에요';
- $('lists').replaceChildren();$('fitbox').replaceChildren();
+ $('lists').replaceChildren();
  $('ctl').replaceChildren();
  navigation(m);
  try{if(!MS[r])await load(r)}
@@ -94,20 +93,11 @@ async function pick(m,anim){
   return
  }
  if(token!==request)return;
- const url=new URL(location.href);
- if(fit)url.searchParams.delete('fit');else url.searchParams.set('fit','1');
- $('fitbox').replaceChildren();
- if(['arm','fore','leg'].includes(r)){
-  const link=document.createElement('a');link.href=url.href;
-  link.textContent=fit?'원본으로 보기':'관절 보정안 비교';
-  $('fitbox').append(fit?'3D 시험 모형 · 관절 위치는 추정값입니다. 영상과 표는 원본 기준입니다. ':'3D 원본 모형 · ',link)
- }
  const changed=M!==MS[r];
  mv=m; M=MS[r]; opt={ax:(m.aux||[]).map(()=>0)};
  if(changed){U=Object.fromEntries(M.m.mus.map(u=>[u.id,u]));if(V)V.use(M)}
  loading=false;$('stage').classList.remove('pending');
- const active=fit&&['arm','fore','leg'].includes(r)?new(r==='arm'?Model:ChainModel)(structuredClone(M.m)):M;
- MovementDetail.show(m,active,d=>run(active,m,d),()=>token===request&&render());aimAt();
+ MovementDetail.show(m,M,d=>run(M,m,d),()=>token===request&&render());aimAt();
  const to=m.def,still=!anim||matchMedia('(prefers-reduced-motion:reduce)').matches,a0=V?V.az:0,z0=V?V.zoom:1,da=((m.cam[0]-a0+540)%360)-180,t0=performance.now();deg=still?to:0;side();
  const step=n=>{if(t!==tw)return;const k=still?1:Math.max(0,Math.min(1,(n-t0)/1100)),e=(1-Math.cos(Math.PI*k))/2;deg=Math.round(to*e);if(V){V.az=a0+da*Math.min(1,e*1.6);V.pol=m.cam[1];V.zoom=z0+((m.cam[2]||1)-z0)*e}render();if(k<1)requestAnimationFrame(step)};step(t0)}
 document.addEventListener('input',e=>{if(loading)return;if(e.target.id==='deg'&&M){tw++;deg=+e.target.value;later()}else if(e.target.id==='deg2'&&opt.add){tw++;opt.add={...opt.add,deg:+e.target.value};later()}});
@@ -139,10 +129,10 @@ let ckd=false;async function checks(){if(ckd)return;ckd=true;$('vh').textContent
  $('pair').innerHTML=PAIRS.flatMap(([a,b])=>{const f=flat(byId[a]),N=nm(byId[a]);return Object.keys(N).filter(i=>{const x=all[a][i].mean,y=all[b][i].mean;return Math.abs(x)>=f&&Math.abs(y)>=f&&x*y>0}).map(i=>row(`<h4>${N[i]}</h4>`,`<p>${full(byId[a])} ${fmt1(all[a][i].mean)}, ${full(byId[b])} ${fmt1(all[b][i].mean)}</p>`))}).join('')||row('<h4>없어요</h4>','');
  $('vt').innerHTML=LIST.map(m=>{const N=nm(m),f=flat(m);return row(`<h4><a href="#${m.id}">${full(m)}</a></h4><p class="soft">${m.def}°</p>`,m.movers.length?`<p>${m.movers.map(i=>`${N[i]} <b style="color:${col(all[m.id][i].mean,f)}">${fmt1(all[m.id][i].mean)}</b>`).join(', ')}</p>`:`<p class="soft">${/왼쪽 측굴/.test(m.ko)?'왼쪽 근육이 만드는 움직임이라, 화면의 오른쪽 근육은 길어지는 쪽이에요.':'도감에 이 움직임을 만드는 근육이 따로 적혀 있지 않아요.'}</p>`)}).join('')}
 const fmt1=d=>(d>=0?'+':'−')+Math.abs(d).toFixed(1)+'%';
-const IDS=['move','study','check','chain','plan'];window.armModel=async()=>{if(!MS.arm)await load('arm');return fit?new Model(structuredClone(MS.arm.m)):MS.arm};
+const IDS=['move','study','check','chain','plan'];window.armModel=async()=>{if(!MS.arm)await load('arm');return MS.arm};
 function tab(){const[k,sub]=location.hash.slice(1).split('/'),m=byId[k],h=IDS.includes(k)?k:'move';IDS.forEach(i=>$(i).classList.toggle('on',i===h));document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+h));if(!m||!$('move').contains(document.activeElement))scrollTo(0,0);if(h==='move'&&V)V.size();if(h!=='move')MovementDetail.pause();if(m&&window.READY&&(m!==mv||loading))pick(m,true);if(h==='check'&&window.READY)setTimeout(checks,30);if(h==='study')StudyView.show(sub)}
 const wait={};function load(k){return wait[k]=wait[k]||(async()=>{const r=await fetch(FILES[k]);if(!r.ok)throw Error(r.status);const rd=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;$('load').textContent=`${(n/1048576).toFixed(1)}MB 받음`}
- const m=JSON.parse(await new Blob(ch).text());MS[k]=new(k==='arm'?Model:ChainModel)(m,{fit});$('load').textContent=noGL})().catch(e=>{delete wait[k];throw e})}
+ const m=JSON.parse(await new Blob(ch).text());MS[k]=new(k==='arm'?Model:ChainModel)(m);$('load').textContent=noGL})().catch(e=>{delete wait[k];throw e})}
 let noGL='';
 addEventListener('hashchange',tab);tab(); // load()가 쓰는 wait, noGL이 만들어진 뒤에 불러야 한다
 (async()=>{try{V=new MuscleView.View($('stage'));V.onpick=id=>{if(loading)return;focus=id;render()}}catch(e){console.error(e);V=null;noGL='이 기기에서는 3D 그림을 띄울 수 없어요. 숫자와 막대는 그대로 볼 수 있어요.'}
