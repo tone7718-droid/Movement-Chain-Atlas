@@ -3,7 +3,7 @@
 const fs=require('fs'),R=__dirname+'/../';require(R+'engine.js');
 const C=JSON.parse(fs.readFileSync(process.argv[2])),raw=JSON.parse(fs.readFileSync(R+C.model)),arm=!raw.fr;
 if(!arm)require(R+'chain.js');
-const MM=MuscleModel,{at,qv,qm,qft,qmix,sub,unit}=MM,M=new(arm?MM.Model:(MM.ChainModel||globalThis.ChainModel))(raw),D=180/Math.PI;
+const MM=MuscleModel,{at,qv,qm,qft,qmix,sub,unit}=MM,M=new(arm?MM.Model:(MM.ChainModel||globalThis.ChainModel))(raw,{fit:process.env.ATLAS_FIT==='1'}),D=180/Math.PI;
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const base=arm?MM.NEUTRAL:{},A={...base,...C.movement.from},B={...base,...C.movement.from,...C.movement.to};
 const pose=t=>{const p={...A};for(const k in C.movement.to)p[k]=(A[k]||0)+(B[k]-(A[k]||0))*t;return p};

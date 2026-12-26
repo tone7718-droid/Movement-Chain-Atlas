@@ -3,8 +3,8 @@
 이 저장소의 모형(`engine.js`, `chain.js`, `model.json`, `regions/`)으로 자세와 길이를 계산해 1080×1080 영상을 만듭니다. 근육마다 달라지는 값은 `config/`의 설정 파일에만 둡니다.
 
 ```
-pip install numpy scipy pillow python-fcl     # node, gcc, ffmpeg도 필요. Blender는 쓰지 않음
-FONTS=<Pretendard ttf 폴더> python video/render.py video/config/serratus-upward-rotation.json video/out/serratus-upward-rotation
+pip install numpy scipy pillow python-fcl libigl     # node, gcc, ffmpeg도 필요. Blender는 쓰지 않음
+FONTS=<Pretendard ttf 폴더> python video/render.py video/config/serratus-upward-rotation.json video/staging
 ```
 
 글꼴은 Muscle-Action-Atlas의 `engine/` 폴더에 있습니다. 라틴어 이름에는 Liberation Serif를 씁니다. `--still`을 붙이면 정지 화면 3장만 빠르게 만듭니다.
@@ -16,10 +16,28 @@ FONTS=<Pretendard ttf 폴더> python video/render.py video/config/serratus-upwar
 | `render.py`, `shade.c` | 살을 가닥에 붙여 움직이고, 재질과 자막을 입혀 영상으로 묶음 |
 | `check.py` | 모든 자세의 관절 간격, 뼈 겹침, 근육이 뼈를 뚫는 곳, 주름, 가닥 길이를 검사 |
 
+## 새 후보 검토와 반영
+
+Linux와 Python 3.10 이상에서 실행합니다. 렌더링과 검사는 fork를 사용합니다. 출력 경로 아래 새 candidate 폴더를 만들고 기존 영상은 그대로 둡니다. 표면 검사 CSV의 좌표와 거리는 mm, 각도는 도 단위입니다. CSV에서 교차가 1이면 두 점은 같은 접촉점이며 거리 0은 정상 간격을 뜻하지 않습니다. 열린 표면의 안팎은 근사입니다. 중심 어긋남은 원래 기준점에서 검사하며, 팔꿈치와 고관절의 회전축 기준 거리도 따로 기록합니다.
+
+```sh
+python video/surface.py /tmp/original.csv
+ATLAS_FIT=1 python video/surface.py /tmp/fit.csv
+python checks/fit.py
+python checks/promotion.py
+# 실제 반영할 때만 출력된 후보 경로를 지정합니다.
+python video/promote.py video/staging/candidate-XXXX
+node checks/details.js
+```
+
+반영 명령은 로컬 작업 트리의 MP4, 포스터와 clip-info.js를 교체합니다. Git 커밋이나 배포는 하지 않습니다. 검사 실패 시 렌더 명령은 실패 코드로 종료합니다. 미검사, 파일 및 입력 변경은 반영을 거부합니다. 실패 또는 시험 모형은 검토 후 공개할 사유와 한계를 `--approve-reason`에 명시해야 합니다. 사유는 영상 아래에 표시됩니다. 기존 영상의 알려진 문제를 그대로 둔 채 새 영상으로 교체한다면 사유에 남은 문제도 적습니다. `node checks/details.js --strict`는 검토 중인 기존 영상도 거절합니다.
+
+`ATLAS_FIT=1`은 렌더에도 적용됩니다. 뼈의 회전 중심, 위치와 활주량은 이 모형에서 표면 교차를 줄이려고 정한 추정값입니다. 8개 설정의 13쌍, 자세 61개씩만 회귀 검사합니다. 임상 기준이나 전체 동작의 안전성 검증으로 해석하면 안 됩니다. 표면 검사만 통과해도 근육과 뼈의 관통, 접힘 또는 기존 중심점 오차로 전체 검사가 실패할 수 있습니다.
+
 ## 알아 둘 점
 
 - **각도**는 입력값이 아니라 뼈 기준점으로 잰 값입니다. 전거근 영상은 입력 24에서 상방회전 18.9°이고, 후방경사 12.9°가 함께 일어납니다. 견갑골이 3차원에서 돈 총량은 23.5°입니다.
-- **함께 일어난 회전**이 5°를 넘으면 설정의 `accompany`에 적습니다. 숫자는 모형에서 잰 정점의 값이고, 견갑골 회전이나 주된 관절의 축 밖 회전을 빠뜨리면 검사에서 어긋남이 됩니다. 빗장뼈는 자동 검사에 없어 직접 적어야 합니다.
+- **함께 일어난 회전**이 5°를 넘으면 설정의 `accompany`에 적습니다. 새 렌더는 자세마다 값을 표시하고, 견갑골 회전이나 주된 관절의 축 밖 회전을 빠뜨리면 검사에서 어긋남이 됩니다. 빗장뼈의 총회전도 검사합니다.
 - **화면 설명 줄**은 설정의 `text.note`에 적습니다. 이상근 3편에는 깊은 굴곡(약 75~90° 이상)에서 외회전 작용이 내회전으로 바뀐다고 적었습니다. 각도는 사체 15관절 연구(Ito 2025, 10.1002/jor.70005)의 값이고, 모형에서는 위쪽 가닥이 약 57°, 아래쪽 가닥이 약 73°에서 바뀝니다.
 - 이상근 영상의 무릎은 회전이 잘 보이게 굽힌 것입니다. 모형에서 무릎 각도는 이상근 길이를 바꾸지 않으므로 화면 문구에는 넣지 않았습니다.
 - 추적점 이름표의 높이는 `track.label_y`로 바꿉니다. 안내선이 근육을 가릴 때 씁니다.
@@ -29,7 +47,7 @@ FONTS=<Pretendard ttf 폴더> python video/render.py video/config/serratus-upwar
 - `avoid`에 적은 뼈 속으로 살이 들어가면 그림에서만 비켜 줍니다. 길이는 바뀌지 않습니다.
 - 견갑골 상방회전 16°쯤부터 견갑골 앞면이 갈비뼈에 닿고, 정점에서 최대 3.5mm 겹칩니다. 모형의 움직임에서 온 것이라 영상에서 고치지 않았고 검사에 "어긋남"으로 남겨 두었습니다. 화면에서는 가려져 보이지 않습니다.
 
-## 2단계 5편: 검사에서 어긋난 것
+## 기존 영상의 검사 기록 (이전 검사 방식)
 
 이상근 굴곡위 내회전은 나중에 더한 영상이고, 마지막 줄은 본보기 화면의 고관절 외전 영상입니다. 한계값을 늘리지 않고 그대로 남겼습니다. 숫자는 시작 자세보다 깊어진 양(mm)이고, 값은 각 `-check.json`에 있습니다.
 

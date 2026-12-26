@@ -9,7 +9,7 @@
  "bones": [{"i": 0, "name": "등뼈"}, {"i": 1, "name": "갈비뼈"}, {"i": 5, "name": "빗장뼈", "moving": true}, {"i": 6, "name": "어깨뼈", "moving": true}],
  "avoid": [5],
  "angle": {"type": "elevation", "frame": "S", "a": [-0.066, 0.09, 1.375], "b": [-0.1689, 0.0659, 1.4008], "note": "가시뿌리에서 봉우리각으로 이은 선이 가로면과 이루는 각의 변화(model.json scap.lm)"},
- "accompany": [[{"name": "후방경사", "of": "tilt"}], [{"name": "빗장뼈", "of": ["T", "C"]}]],
+ "accompany": [[{"name": "후방경사", "of": "tilt"}], [{"name": "빗장뼈 총회전", "of": ["T", "C"]}]],
  "track": {"frame": "S", "bone": 6, "pick": "lowest", "label": "견갑골 아래각"},
  "strands": {"order": [0, 1, 2, 3, 4, 5, 6, 7], "names": ["1 맨 위", "2", "3", "4", "5", "6", "7", "8 맨 아래"], "end": "a"},
  "joints": [{"name": "봉우리빗장관절", "a": 5, "b": 6, "at": [-0.15211547911167145, 0.03354540839791298, 1.4185105562210083], "frames": ["C", "S"], "max_mm": 2.0}],

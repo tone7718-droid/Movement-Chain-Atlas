@@ -4,11 +4,24 @@
 const{at,qv,qm,qmix,sub,add,len}=G.MuscleModel;
 const qax=(u,deg)=>{const a=deg*Math.PI/360,s=Math.sin(a);return[u[0]*s,u[1]*s,u[2]*s,Math.cos(a)]},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],mul=(a,k)=>a.map(x=>x*k),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mix=(a,b,t)=>[0,1,2].map(i=>a[i]+(b[i]-a[i])*t);
 class ChainModel{
- constructor(m){this.m=m;m.mus.forEach(mu=>mu.st.forEach(s=>{const r=this.trace(s,this.pose({}));s.rest=r.p;s.L0=r.L}))}
+ constructor(m,{fit=false}={}){this.fit=fit;this.m=m;m.mus.forEach(mu=>mu.st.forEach(s=>{const r=this.trace(s,this.pose({}));s.rest=r.p;s.L0=r.L}))}
  pose(p){const F={};
   for(const f of this.m.fr){const P=f.par?F[f.par]:{q:[0,0,0,1],c:f.c,o:f.c};let q=[0,0,0,1],o=f.c; // 부모 틀 안에서의 움직임: x -> q*(x-c)+o
    for(let i=f.ops.length-1;i>=0;i--){const[t,key,k,ax,c]=f.ops[i],v=(p[key]||0)*k;if(t==='t'){const w=(p[key]||0)/k;o=add(o,ax.map(x=>x*w));continue}if(!v)continue;const r=qax(ax,v);q=qm(r,q);o=add(qv(r,sub(o,c)),c)}
-   F[f.id]={q:qm(P.q,q),c:f.c,o:at(P,o)}}
+   // Shift the rotation centre and the resting registration separately.
+   // All descendants and muscle attachments inherit the same rigid transform.
+   let c=f.c;
+   if(this.fit&&f.id==='F'&&f.par==='P'){
+    const pivot=[-.00290,-.00147,.00040];
+    c=add(c,pivot);
+    o=add(add(o,pivot),[-.00145,.00008,.00026]);
+   }
+   if(this.fit&&f.id==="R"&&f.par==="U"){
+    // Smooth radioulnar glide in the ulna frame. Zero at both endpoints.
+    const t=Math.max(0,1-(((p.pron||0)-107)/41)**2);
+    o=add(o,[.00125*t*t,0,0]);
+   }
+   F[f.id]={q:qm(P.q,q),c,o:at(P,o)}}
   return F}
  // 이음새의 중심은 두 틀 가운데 자식 쪽 관절
  seam(a,b){const f=this.par||(this.par=Object.fromEntries(this.m.fr.map(f=>[f.id,f.par])));return f[b]===a?b:a}

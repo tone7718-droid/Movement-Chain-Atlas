@@ -4,8 +4,20 @@ const S=G.STUDY,MM=G.MuscleModel,$=i=>document.getElementById(i),E=s=>String(s).
 const VC={지지:0,일부:1,엇갈림:1,반대:2,'못 찾음':3,'해당 없음':3,아직:3},vd=x=>`<span class="g${VC[x]??3}">${x}</span>`;
 const refs=a=>(a||[]).map(k=>S.ref[k]).map(r=>`<a href="https://doi.org/${encodeURI(r[1])}">${r[0]}</a>`).join(', ');
 // ── 저장 ──
-const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
-let log=get('mca-log',[]),own=get('mca-own',[]),cur=S.cases[0].id,M=null,ans={},P={tilt:0,ax:0,lift:0,up:0,view:'side'},Q={e:120,el:0},order={};
+const KEY='mca-notes-v2';
+let version=null, unreadable=false;
+function readNotes(){
+ try{
+  version=localStorage.getItem(KEY);
+  const data=version===null?{
+   own:JSON.parse(localStorage.getItem('mca-own')||'[]'),
+   log:JSON.parse(localStorage.getItem('mca-log')||'[]')
+  }:JSON.parse(version);
+  if(!Array.isArray(data.own)||!Array.isArray(data.log))throw Error('형식 오류');
+  return data
+ }catch{unreadable=true;return {own:[],log:[]}}
+}
+let {own,log}=readNotes(),cur=S.cases[0].id,M=null,ans={},P={tilt:0,ax:0,lift:0,up:0,view:'side'},Q={e:120,el:0},order={};
 const all=()=>[...S.cases,...own],C=()=>all().find(c=>c.id===cur)||S.cases[0];
 /* ── 견갑골 실험: 엔진의 올림·상방회전 자세에, 고른 점을 지나는 순수한 앞뒤 기울임을 더한다. 축의 방향은 어깨뼈 가시뿌리에서 봉우리빗장관절로 가는 선이다(Ludewig 2011이 쓴 축). 몸의 좌우축으로 돌리면 상각이 8mm 내려가는 것처럼 나와서 쓰지 않는다.
    견갑거근과 상부 승모근은 뼈를 감지 않으므로 이는곳에서 닿는곳까지의 직선으로 잰다. 갈비뼈에 닿는지는 보지 않는다. */
@@ -87,29 +99,88 @@ const mine=c=>`<h2>${E(c.see)}</h2><div class="lf" style="margin-bottom:24px"><l
 ${ready(c)?`<div class="card" style="margin-bottom:12px"><p class="soft sm">지금의 설명</p><p class="say">${E(c.why)}</p></div><h3>다른 설명</h3><ul class="st">${c.alt.map(a=>`<li>${E(a)}</li>`).join('')}</ul>${test(c)}${grades(c)}`:design(c)}
 <h3>대표 사례로 올릴 만한가</h3>${CHK.map((t,i)=>`<label class="chk"><input type="checkbox" data-k="${i}" ${(c.chk||[])[i]?'checked':''}>${t}</label>`).join('')}<p class="soft sm">세 가지를 모두 채운 것만 공개 사례 후보로 봐요. 저절로 공개되지는 않아요.</p><div class="btns" style="margin-top:20px"><button data-rm>이 노트 지우기</button></div>`;
 let sub='';
-function render(){const p=PR[sub],c=all().find(c=>c.id===sub);if(c)cur=c.id;$('st').innerHTML=top(sub==='notes'||c&&c.own?'notes':'home')+(sub==='notes'?notes():p?principle(p):c?(c.own?mine(c):detail(c)):home())+foot;lab()}
+function render(){const p=PR[sub],c=all().find(c=>c.id===sub);if(c)cur=c.id;$('st').innerHTML=(unreadable?'<p role="alert">저장소를 읽지 못했어요. 기존 자료 보호를 위해 쓰기를 중지했어요.</p>':'')+top(sub==='notes'||c&&c.own?'notes':'home')+(sub==='notes'?notes():p?principle(p):c?(c.own?mine(c):detail(c)):home())+foot;lab()}
 function sync(){for(const k of['tilt','lift','up']){if($('s-'+k)){$('s-'+k).value=P[k];$('o-'+k).textContent=P[k]+'°'}}document.querySelectorAll('#st [data-a]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.a===P.ax));document.querySelectorAll('#st [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===P.view));draw()}
-const NO='이 브라우저에 저장하지 못했어요. 창을 닫기 전에 노트를 내려받으세요.';
+function backup(data){
+ const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=u;a.download='clinical-notes.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(u),1000)
+}
+function save(nextOwn,nextLog,done){
+ const data={v:2,own:nextOwn,log:nextLog};
+ let message='브라우저에 저장하지 못했어요. 입력 내용을 확인하고 다시 시도하세요.';
+ try{
+  if(unreadable||localStorage.getItem(KEY)!==version){
+   message='저장된 자료를 읽지 못했거나 다른 창에서 변경했어요. 입력안을 내려받고 새로고침하세요.';
+   throw Error(message)
+  }
+  const text=JSON.stringify(data);
+  localStorage.setItem(KEY,text);
+  try{localStorage.removeItem('mca-log');localStorage.removeItem('mca-own')}catch{}
+  version=text
+ }catch{
+  $('saveIssue')?.remove();
+  const box=document.createElement('div');box.id='saveIssue';box.role='alert';box.textContent=message;
+  for(const [label,action] of [['다시 저장',()=>save(nextOwn,nextLog,done)],['입력안 내려받기',()=>backup(data)]]){
+   const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;box.append(b)
+  }
+  $('st').prepend(box);box.scrollIntoView({block:'nearest'});return false
+ }
+ own=nextOwn;log=nextLog;$('saveIssue')?.remove();done?.();return true
+}
+function revise(c,patch,done){
+ return save(own.map(x=>x.id===c.id?{...x,...patch}:x),log,done)
+}
 function wire(el){
  el.addEventListener('input',e=>{const d=e.target.dataset;if(d.s){P[d.s]=+e.target.value;sync()}else if(d.f){Q.e=+e.target.value;$('o-e').textContent=Q.e+'°';lab()}});
- el.addEventListener('change',e=>{const d=e.target.dataset,c=C();if(d.r){c.v[+d.r]=e.target.value;put('mca-own',own)}else if(d.k){c.chk=CHK.map((_,i)=>!!(c.chk||[])[i]);c.chk[+d.k]=e.target.checked;put('mca-own',own)}else if('pp'in d){c.p=e.target.value;put('mca-own',own);render();document.querySelector('#st [data-pp]').focus()}else if(e.target.id==='fi')load(e.target.files[0])});
+ el.addEventListener('input',()=> $('saveIssue')?.remove());
+ el.addEventListener('change',e=>{
+  const d=e.target.dataset,c=C();
+  if(d.r){const v=c.v.slice();v[+d.r]=e.target.value;revise(c,{v})}
+  else if(d.k){const chk=CHK.map((_,i)=>!!(c.chk||[])[i]);chk[+d.k]=e.target.checked;revise(c,{chk})}
+  else if('pp'in d)revise(c,{p:e.target.value},()=>{render();document.querySelector('#st [data-pp]').focus()});
+  else if(e.target.id==='fi')load(e.target.files[0])
+ });
  el.addEventListener('keydown',e=>{if(e.target.classList.contains('fb')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('fi').click()}});
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.q){const y=scrollY;ans[cur]=+d.q;render();scrollTo(0,y);document.querySelector(`#st [data-q="${d.q}"]`).focus({preventScroll:true})}
   else if(d.p){Object.assign(P,PRE[+d.p][1]);sync()}else if(d.a){P.ax=+d.a;sync()}else if(d.v){P.view=d.v;sync()}
   else if(d.el){Q.el=+d.el;document.querySelectorAll('#st [data-el]').forEach(x=>x.setAttribute('aria-pressed',x===b));lab()}
   else if('mix'in d){const o=C().cond.map((_,i)=>i).slice(1);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}order[cur]=[0,...o];$('lf').outerHTML=form(C());$('lm').textContent='이 순서대로 해 보세요.'}
-  else if(d.del){const y=scrollY;log=log.filter(r=>String(r.i)!==d.del);put('mca-log',log);render();scrollTo(0,y)}
-  else if('rm'in d){if(!confirm('이 노트와 여기에 적은 기록을 모두 지울까요?'))return;log=log.filter(r=>r.c!==cur);own=own.filter(c=>c.id!==cur);put('mca-log',log);put('mca-own',own);location.hash='study/notes'}
-  else if('out'in d){const u=URL.createObjectURL(new Blob([JSON.stringify({v:1,own,log},null,1)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='clinical-notes.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1e3)}});
+  else if(d.del){const y=scrollY;save(own,log.filter(r=>String(r.i)!==d.del),()=>{render();scrollTo(0,y)})}
+  else if('rm'in d){if(confirm('이 노트와 여기에 적은 기록을 모두 지울까요?'))
+   save(own.filter(c=>c.id!==cur),log.filter(r=>r.c!==cur),()=>{location.hash='study/notes'})}
+  else if('out'in d)backup({v:2,own,log})});
  el.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),c=C(),y=scrollY;
   if(e.target.id==='lf'){const x=c.cond.map((_,i)=>f.get('x'+i)===''?null:+f.get('x'+i));if(x.slice(1).every(v=>v==null)){$('lm').textContent='기준 말고 조건을 하나 더 적어 주세요.';return}
-   log.push({i:Date.now(),c:c.id,d:new Date().toLocaleDateString('ko-KR'),s:f.get('s'),x,n:f.get('n').trim()});const ok=put('mca-log',log);render();scrollTo(0,y);$('lm').textContent=ok?'저장했어요.':NO}
-  else if(e.target.id==='qf'){const see=f.get('see').trim();if(!see){$('nm').textContent='본 것을 한 줄 적어 주세요.';return}own.push({id:'own'+Date.now(),own:1,t:see.slice(0,60),see,p:f.get('p'),why:'',alt:[],test:[],unit:'',up:1,cond:[],chk:[false,false,false],v:S.rungs.map(()=>'아직')});const ok=put('mca-own',own);render();$('nm').textContent=ok?'저장했어요. 이어서 적어도 돼요.':NO;document.querySelector('#qf textarea').focus({preventScroll:true})}
+   save(own,log.concat({i:Date.now(),c:c.id,d:new Date().toLocaleDateString('ko-KR'),s:f.get('s'),x,n:f.get('n').trim()}),()=>{render();scrollTo(0,y);$('lm').textContent='저장했어요.'})}
+  else if(e.target.id==='qf'){const see=f.get('see').trim();if(!see){$('nm').textContent='본 것을 한 줄 적어 주세요.';return}save(own.concat({id:'own'+Date.now(),own:1,t:see.slice(0,60),see,p:f.get('p'),why:'',alt:[],test:[],unit:'',up:1,cond:[],chk:[false,false,false],v:S.rungs.map(()=>'아직')}),log,()=>{render();$('nm').textContent='저장했어요. 이어서 적어도 돼요.';document.querySelector('#qf textarea').focus({preventScroll:true})})}
   else{const sp=(k,s)=>f.get(k).split(s).map(v=>v.trim()).filter(Boolean),alt=sp('alt','\n'),cond=sp('cond',',');if(alt.length<2||cond.length<2){$('nm').textContent=alt.length<2?'다른 설명을 두 개 이상 적어 주세요. 하나뿐이면 틀렸을 때 알아차리기 어려워요.':'조건을 두 개 이상 적어 주세요.';return}
-   Object.assign(c,{why:f.get('why').trim(),alt,test:sp('test','\n'),unit:f.get('unit').trim(),up:+f.get('up'),cond});put('mca-own',own);render();scrollTo(0,0)}})}
-const okOwn=c=>c&&/^own\d+$/.test(c.id)&&['t','see','why','unit'].every(k=>typeof c[k]==='string')&&(c.p==null||c.p===''||c.p in PR)&&(c.chk==null||Array.isArray(c.chk))&&['alt','test','cond','v'].every(k=>Array.isArray(c[k])&&c[k].every(x=>typeof x==='string'))&&c.v.length===6&&c.v.every(x=>x in VC),okLog=r=>r&&Number.isFinite(r.i)&&['c','d','s','n'].every(k=>typeof r[k]==='string')&&Array.isArray(r.x)&&r.x.every(v=>v===null||Number.isFinite(v))&&Number.isFinite(r.x[0]);
-async function load(f){if(!f)return;let t;try{const j=JSON.parse(await f.text()),a=(j.own||[]).filter(okOwn).filter(c=>!own.some(x=>x.id===c.id)),b=(j.log||[]).filter(okLog).filter(r=>!log.some(x=>x.i===r.i));own.push(...a);log.push(...b);const ok=put('mca-own',own)&&put('mca-log',log);t=`노트 ${a.length}개와 기록 ${b.length}개를 더했어요.${ok?'':' '+NO}`}catch(e){t='이 파일은 읽을 수 없어요. 여기서 내려받은 파일인지 확인해 주세요.'}render();$('im').textContent=t}
+   revise(c,{why:f.get('why').trim(),alt,test:sp('test','\n'),unit:f.get('unit').trim(),up:+f.get('up'),cond},()=>{render();scrollTo(0,0)})}})}
+const okOwn=c=>c&&/^own\d+$/.test(c.id)&&['t','see','why','unit'].every(k=>typeof c[k]==='string')&&(c.p==null||c.p===''||Object.hasOwn(PR,c.p))&&(c.chk==null||Array.isArray(c.chk))&&['alt','test','cond','v'].every(k=>Array.isArray(c[k])&&c[k].every(x=>typeof x==='string'))&&c.v.length===6&&c.v.every(x=>Object.hasOwn(VC,x)),okLog=r=>r&&Number.isFinite(r.i)&&['c','d','s','n'].every(k=>typeof r[k]==='string')&&Array.isArray(r.x)&&r.x.every(v=>v===null||Number.isFinite(v))&&Number.isFinite(r.x[0]);
+async function load(f){
+ if(!f)return;
+ try{
+  const j=JSON.parse(await f.text());
+  if(![1,2].includes(j.v)||!j.own.every(okOwn)||!j.log.every(okLog))throw Error();
+  const notes=new Map(own.map(x=>[x.id,x])),records=new Map(log.map(x=>[x.i,x]));
+  const blocked=new Set();let conflicts=0;
+  for(const c of j.own){
+   const prev=notes.get(c.id);
+   if(!prev)notes.set(c.id,c);
+   else if(JSON.stringify(prev)!==JSON.stringify(c)){blocked.add(c.id);conflicts++}
+  }
+  for(const r of j.log){
+   const c=notes.get(r.c)||S.cases.find(q=>q.id===r.c);
+   if(!c||blocked.has(r.c)||c.cond.length!==r.x.length){conflicts++;continue}
+   if(!records.has(r.i))records.set(r.i,r);
+   else if(JSON.stringify(records.get(r.i))!==JSON.stringify(r))conflicts++
+  }
+  const msg='노트 '+(notes.size-own.length)+'개, 기록 '+(records.size-log.length)+'개 추가. 충돌 또는 조건 불일치 '+conflicts+'건 제외.';
+  save([...notes.values()],[...records.values()],()=>{render();$('im').textContent=msg})
+ }catch{$('im').textContent='형식을 확인해 주세요. 기존 자료는 바꾸지 않았어요.'}
+ finally{if($('fi'))$('fi').value=''}
+}
 let last=null;
 async function show(id=''){if(id===last){lab();return}if(last===null){wire($('st'));addEventListener('resize',draw)}last=sub=id;render();if(!M&&($('sr')||$('fr'))){try{M=await G.armModel();lab()}catch(e){const x=$('sr')||$('fr');if(x)x.textContent='모형을 불러오지 못했어요. 새로고침해 주세요.'}}}
 G.StudyView={show,scap,flex,AX};

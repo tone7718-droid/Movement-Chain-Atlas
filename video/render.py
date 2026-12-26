@@ -1,6 +1,8 @@
 """설정 파일 하나로 영상 한 편을 만들고 모든 프레임을 검사한다.
 python video/render.py video/config/<이름>.json <출력 폴더> [--still] [--scale 2]
 필요: node, gcc, ffmpeg, numpy, scipy, pillow, python-fcl / 글꼴: FONTS=<Pretendard 폴더>"""
+import hashlib,tempfile,platform
+from pathlib import Path
 import sys,os,json,base64,subprocess,argparse,ctypes,time,csv
 import numpy as np, multiprocessing as mp
 from scipy.spatial import cKDTree
@@ -11,9 +13,20 @@ W=1080; BONE=(247,221,186); MOVE=(173,208,231)
 # 길이 변화 색: 짧아지면 진한 빨강, 그대로면 옅은 분홍, 길어지면 보라(움직이는 뼈의 파랑과 헷갈리지 않게)
 STOPS=[(-30,(176,18,20)),(-15,(212,58,40)),(0,(226,160,142)),(10,(158,110,190)),(20,(98,58,176))]
 P=ctypes.POINTER; fp=lambda a:a.ctypes.data_as(P(ctypes.c_float)); ip=lambda a:a.ctypes.data_as(P(ctypes.c_int))
+FLAGS=['-O3','-march=native','-ffast-math','-shared','-fPIC']
+def build_key():
+    h=hashlib.sha256(Path(HERE,'shade.c').read_bytes())
+    h.update(repr((FLAGS,platform.machine())).encode())
+    h.update(subprocess.check_output(['gcc','--version']))
+    return h.hexdigest()
 def lib():
-    so=os.path.join(os.environ.get('TMPDIR','/tmp'),f'shade-{os.getuid()}.so'); src=HERE+'/shade.c'
-    if not os.path.exists(so) or os.path.getmtime(so)<os.path.getmtime(src): subprocess.check_call(['gcc','-O3','-march=native','-ffast-math','-shared','-fPIC',src,'-o',so,'-lm'])
+    cache=Path(HERE,'.build');cache.mkdir(exist_ok=True)
+    so=cache/('shade-'+build_key()+'.so')
+    if not so.exists():
+        with tempfile.TemporaryDirectory(dir=cache) as tmp:
+            candidate=Path(tmp,'shade.so')
+            subprocess.run(['gcc',*FLAGS,HERE+'/shade.c','-o',candidate,'-lm'],check=True)
+            os.replace(candidate,so)
     L=ctypes.CDLL(so); f=ctypes.c_float; L.shade_set_tendon.argtypes=[f,f]; L.shade_set_tendon.restype=None; L.shade_tendon_range.argtypes=[ctypes.c_int]*2+[f,f]; return L
 def unpack(m): d=lambda k:np.frombuffer(base64.b64decode(m[k]),'<u2').reshape(-1,3); return d('v')*m['s']+np.array(m['o']),d('f').astype(np.int32)
 def unit(x): return x/(np.linalg.norm(x,axis=-1,keepdims=True)+1e-12)
@@ -37,6 +50,8 @@ def dense(x,c,quat=0):
 def cmap(d,k=1):
     """k: 색 범위를 넓히는 배수(설정 color_scale). 변화가 -30%를 넘는 근육에서 갈래 차이가 한 색으로 뭉개지지 않게 한다"""
     x=[s[0]*k for s in STOPS]; return np.stack([np.interp(d,x,[s[1][j] for s in STOPS]) for j in range(3)],-1)
+def register_tendon(lib,*args):
+    if lib.shade_tendon_range(*args)!=0: raise ValueError('Invalid tendon range')
 class Scene:
     def __init__(S,cfg):
         S.C=C=json.load(open(cfg)); S.ck=C.get('color_scale',1); S.raw=json.load(open(ROOT+'/'+C['model'])); S.pose=json.loads(subprocess.check_output(['node',HERE+'/pose.js',cfg])); S.fr=S.pose['frames']
@@ -96,9 +111,9 @@ class Scene:
             c=S.C['slide']; b=next(b for b in S.bones if b['i']==c['bone']); S._sl=[]; e=unit(np.array(c['dir'],float))
             for q,m in enumerate(S.mus):
                 j=np.clip((m['u']*nb).astype(int),0,nb-1); sub=np.arange(0,len(j),2); top=lambda d:np.array([d[j[sub]==x].max(initial=0) for x in range(nb)]); D=[]
-                dep=lambda p,t:inside(S.L,(p+t[j][:,None]*dr/1000)[sub],v,b['f0'])
+                dep=lambda p,t:inside(S.L,(p+t[j][:,None]*dr/1000)[sub],v,b['f'])
                 for t in range(len(S.fr)):
-                    v=S.bone(b,t,True); dr=qrot(np.array(S.fr[t]['F'][b['fr']]['q'])[None],e[None])[0]; p=S.muscle(m,q,t,False); s=np.zeros(nb)
+                    v=S.bone(b,t); dr=qrot(np.array(S.fr[t]['F'][b['fr']]['q'])[None],e[None])[0]; p=S.muscle(m,q,t,False); s=np.zeros(nb)
                     if t==0: ok=mx(top(dep(p,s)),5)
                     for _ in range(24):
                         r=top(dep(p,s))-ok
@@ -111,9 +126,9 @@ class Scene:
     def clear(S,m,o,b,i):
         """붙지 않는 뼈 속으로 들어간 살을 한쪽으로 비켜 준다. 그림에만 쓰고 길이 계산에는 쓰지 않는다"""
         from check import inside
-        v=S.bone(b,i,True); dr=None; nn=m['nn']
+        v=S.bone(b,i); dr=None; nn=m['nn']
         for _ in range(14):
-            d=inside(S.L,o,v,b['f0'],.012)
+            d=inside(S.L,o,v,b['f'],.012)
             if d.max()<=0: break
             if dr is None: k=d>0; c=cKDTree(v).query(o[k],k=12)[1]; dr=unit((o[k]-v[c].mean(1)).mean(0)); dr[2]=min(dr[2],-.6) if dr[2]<0 else max(dr[2],.6); dr=unit(dr)
             w=(d>0).astype(float)
@@ -129,7 +144,7 @@ class Scene:
         for b in S.bones: put(S.bone(b,i),b['f'],b['v'],np.zeros(len(b['v'])),np.tile(MOVE if b.get('moving') else BONE,(len(b['v']),1)),0)
         for k,m in enumerate(S.mus):
             if S.pose['ids'][k] in S.hide[view]: continue
-            r=sum(map(len,T)); u,e=S.tendon_u(m,k,i); assert S.L.shade_tendon_range(r,r+len(m['f']),*e)==0; put(S.muscle(m,k,i),m['f'],m['v'],u,cmap(S.strain(m,k,i),S.ck),1)
+            r=sum(map(len,T)); u,e=S.tendon_u(m,k,i); register_tendon(S.L,r,r+len(m['f']),*e); put(S.muscle(m,k,i),m['f'],m['v'],u,cmap(S.strain(m,k,i),S.ck),1)
         V=np.concatenate(V).astype(np.float32); T=np.concatenate(T).astype(np.int32); K=np.concatenate(K).astype(np.int32); im=np.empty((N,N,3),np.uint8); z=np.empty((N,N),np.float32); ids=np.empty((N,N),np.int32); c=S.cams[view]; fd=np.array([*c['fade_top'],*c['fade_bottom']],np.float32)
         S.L.draw(N,len(T),fp(V),ip(T),ip(K),fp(S.fld),ip(S.gn),fp(S.go),ctypes.c_float(S.gh),fp(fd),im.ctypes.data_as(ctypes.c_void_p),fp(z),ip(ids)); return im,z
     def track(S):
@@ -145,7 +160,7 @@ def hud(S,im,i,j,tr,marks):
     half=S.C['timeline']['frames']/2; ph=0 if i==0 else 2 if i==n else 1 if j<half else 3; T(52,262,X['part'],25,c=soft); T(51,314,X['phase'][ph],38,'Bold',blue); LN([(52,338),(322,338)],(204,215,223),2)
     a=S.fr[i]['angle']; am=S.fr[-1]['angle']; T(52,384,X['angle'],23); T(322,386,f"{abs(a):.0f}°",38,'Bold',a='rs'); LN([(53,412),(321,412)],(211,225,233),6); x=53+268*a/am; LN([(53,412),(x,412)],(18,99,179),6); dot(x,412,8,(18,99,179))
     # 함께 일어난 회전: 숫자는 모형에서 잰 정점의 값
-    for r,l in enumerate(S.C.get('accompany',[])): T(52,447+r*24,' · '.join(f"{m['name']} 약 {abs(S.mixed(m['of'])):.0f}°" for m in l)+' 동반',18,'SemiBold',soft)
+    for r,l in enumerate(S.C.get('accompany',[])): T(52,447+r*24,' · '.join(f"{m['name']} 약 {abs(S.mixed(m['of'],i)):.0f}°" for m in l)+' 동반',18,'SemiBold',soft)
     for r,l in enumerate(X.get('note',[])): T(52,447+(len(S.C.get('accompany',[]))+r)*24,l,18,'SemiBold',soft)  # 화면에 꼭 밝혀야 하는 설명 줄
     # 가닥별 길이 변화. order에 [0,1]처럼 묶어 적으면 갈래 하나로 보고 평균을 적는다
     ds=[s['d'] for st in S.fr[i]['st'] for s in st]; O=S.C['strands']; bz=O.get('bar',{}); grp=[g if isinstance(g,list) else [g] for g in O['order']]; ds={k:np.mean([ds[q] for q in g]) for g in grp for k in g}; y=690+(8-len(O['order']))*25-22*max(0,len(X['chart_note'])-2); T(52,y,X['chart'],24,'Bold'); y+=16; cx=bz.get('zero',212); sc=bz.get('px_per_pct',2.05)
@@ -185,17 +200,34 @@ def one(a):
     return i,[np.asarray(hud(S,im,i,j,G['tr'],G['pos'](i))) for j in G['at'][i]]  # 갈 때와 돌아올 때는 글자만 다르다
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('cfg'); ap.add_argument('out'); ap.add_argument('--still',action='store_true'); ap.add_argument('--scale',type=float,default=2); ap.add_argument('--nocheck',action='store_true'); a=ap.parse_args(); t0=time.time()
+    # A failed build must never overwrite a published or previously approved file.
+    root=Path(a.out).resolve()
+    if root.is_relative_to(Path(ROOT,'details').resolve()): raise ValueError('Use video/staging')
+    root.mkdir(exist_ok=True,parents=True)
+    a.out=tempfile.mkdtemp(prefix='candidate-',dir=root)
+    print(a.out,flush=True)
+    from promote import inputs,digest
+    sources=inputs(json.loads(Path(a.cfg).read_text()))
+    config_hash=digest(Path(a.cfg))
     S=Scene(a.cfg); S.L=lib(); G['S']=S; n=len(S.fr); tl=S.C['timeline']; N=int(W*a.scale); os.makedirs(a.out,exist_ok=True); base=f"{a.out}/{S.C['id']}"; tr=S.track(); mk=marks(S); pos=lambda i:{k:tuple(S.xy(S.fr[i]['st'][m][j]['p'][h],W,q)[:2]) for k,(m,j,h,q) in mk.items()}
     peak=tl['hold_start']+n-1; seq=[max(0,min(n-1,j-tl['hold_start'],peak+tl['hold_end']+n-1-j)) for j in range(tl['frames'])]; need=[0,n//2,n-1] if a.still else range(n)
     half=tl['frames']/2; at=G['at']={i:[j for j in (next((j for j,x in enumerate(seq) if x==i and j<half),None),next((j for j,x in enumerate(seq) if x==i and j>=half),None)) if j is not None] for i in need}; G.update(tr=tr,pos=pos)
-    with mp.Pool(4) as pool: ims=dict(pool.imap_unordered(one,[(i,N) for i in need]))
+    with mp.get_context('fork').Pool(4) as pool: ims=dict(pool.imap_unordered(one,[(i,N) for i in need]))
     for nm,i in zip(('start','middle','end'),(0,n//2,n-1)): Image.fromarray(ims[i][0]).save(f'{base}-{nm}.png')
     if not a.still:
         src=json.dumps('Adapted 3D model from Movement Chain Atlas. Z-Anatomy, Gauthier Kervyn, Marcin Zielinski et al. CC BY-SA 4.0. BodyParts3D (c) The Database Center for Life Science, CC BY 4.0. This video: CC BY-SA 4.0. https://github.com/tone7718-droid/Movement-Chain-Atlas/blob/main/ATTRIBUTION.md')[1:-1]
         ff=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{W}','-r',str(tl['fps']),'-i','-','-c:v','libx264','-crf','16','-preset','slow','-pix_fmt','yuv420p','-movflags','+faststart','-metadata','comment='+src,base+'.mp4'],stdin=subprocess.PIPE)
         for j,i in enumerate(seq): ff.stdin.write(ims[i][0 if j<half or len(ims[i])<2 else 1].tobytes())
-        ff.stdin.close(); assert ff.wait()==0
+        ff.stdin.close()
+        if ff.wait()!=0: raise RuntimeError('ffmpeg failed')
     t1=time.time(); print(f'렌더 {t1-t0:.0f}초')
-    if not a.nocheck and not a.still:
-        import check; ok=check.run(S,base); print(f'검사 {time.time()-t1:.0f}초'); sys.exit(0 if ok else 1)
+    if a.still:return
+    manifest={'clip':S.C['id'],'state':'unchecked','sha256':hashlib.sha256(Path(base+'.mp4').read_bytes()).hexdigest(),
+              'shader':build_key(),'flags':FLAGS,'fit':os.getenv('ATLAS_FIT')=='1',
+              'inputs':sources,'poster':digest(Path(base+'-end.png')),'config':config_hash}
+    def record():
+        Path(base+'-build.json').write_text(json.dumps(manifest,indent=2))
+    record()
+    if not a.nocheck:
+        import check; ok=check.run(S,base); manifest["report"]=digest(Path(base+"-check.json")); print(f'검사 {time.time()-t1:.0f}초'); manifest['state']='passed' if ok else 'failed'; record(); sys.exit(0 if ok else 1)
 if __name__=='__main__': sys.path.insert(0,HERE); main()

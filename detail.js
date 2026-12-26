@@ -32,15 +32,33 @@ function span(X,M,m,N){const Z=Movements.poseOf(m,0).p,L=(p,i)=>M.lengths({...Z,
  return`<h4>${E(X.title)}</h4><div class="tb"><table class="dt"><thead><tr><th>근육</th>${X.cols.map(c=>`<th>${c.name}</th>`).join('')}</tr></thead><tbody>${X.ids.map(i=>`<tr><td>${E(N[i])}</td>${X.cols.map(c=>pc(f(c,i))).join('')}</tr>`).join('')}</tbody></table></div><p class="soft sm">${E(X.note)}</p>`}
 const url=r=>'https://doi.org/'+encodeURI(r.doi);
 const refs=(D,a)=>(a||[]).map(i=>`<a href="${url(D.evidence[i])}">${E(D.evidence[i].who)}</a>`).join(', ');
-const vid=v=>`${v.head?`<h4>${E(v.head)}</h4>`:''}<video controls loop muted playsinline preload="none" poster="details/media/${E(v.poster)}" aria-label="${E(v.alt)}"><source src="details/media/${E(v.src)}" type="video/mp4"></video><p class="soft sm">${E(v.note)} 3D 모형 Z-Anatomy, BodyParts3D. 영상 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>.</p>`;
-const top=(D,m,M,run)=>`<h2>${E(Movements.JOINTS.find(j=>j[0]===m.joint)[1])} ${E(m.ko)}</h2>${D.sub?`<p class="soft">${E(D.sub)}</p>`:''}${[].concat(D.video||[]).map(vid).join('')}${D.table?`<h3>근육별 수치</h3>${table(D,M,run,m)}`:''}`;
+function pause(except){
+ for(const v of document.querySelectorAll('#move video'))if(v!==except)v.pause()
+}
+document.addEventListener('play',e=>{
+ if(!e.target.matches?.('#move video'))return;
+ if(!$('move').classList.contains('on')||document.hidden)e.target.pause();
+ else pause(e.target)
+},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+function vid(v){
+ const clip=G.CLIPS[v.src];
+ const rows=clip?.rows.map(([label,n])=>`<dt>${E(label)}</dt><dd>${sg(n,1,'%')}</dd>`).join('');
+ return `${v.head?`<h4>${E(v.head)}</h4>`:''}
+ <video controls loop muted playsinline preload="none" poster="details/media/${E(v.poster)}" aria-label="${E(v.alt)}"><source src="details/media/${E(v.src)}" type="video/mp4"></video>
+ <div class="clipmeta"><b>영상 범위</b> · ${E(v.note)}
+ ${clip?.issue?`<p class="limit"><b>모형 검토 중</b> · ${E(clip.issue)}</p>`:''}
+ ${rows?`<details><summary>영상 정점의 길이 변화 보기</summary><dl>${rows}</dl>영상 시작 자세 대비 변화율입니다. 음수는 짧아짐, 양수는 길어짐을 뜻합니다.</details>`:''}
+ <small>3D 모형 Z-Anatomy, BodyParts3D · 영상 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a></small></div>`
+}
+const top=(D,m,M,run)=>`<h2>${E(Movements.JOINTS.find(j=>j[0]===m.joint)[1])} ${E(m.ko)}</h2>${D.sub?`<p class="soft">${E(D.sub)}</p>`:''}${[].concat(D.video||[]).map(vid).join('')}${D.table?`<h3>근육별 수치</h3><p>표는 원본 모형의 고정된 기준 자세를 사용합니다. 3D 조절값과 독립적입니다.</p>${table(D,M,run,m)}`:''}`;
 const cases=a=>(a||[]).map(i=>STUDY.cases.find(c=>c.id===i)).filter(Boolean).map(c=>`<a class="cr" href="#study/${c.id}"><b>${E(c.t)}</b><span>임상 추론 사례. 관찰에서 세운 가설이며 확립된 사실이 아님.</span></a>`).join('');
 const rest=D=>`${D.principles?`<h3>원리</h3>${D.principles.map((p,i)=>`<div class="pn"><b>${i+1}. ${E(p.title)}</b><p>${E(p.text)}</p>${p.video?vid(p.video):''}<p class="soft sm">${refs(D,p.refs)}</p></div>`).join('')}`:''}
 ${D.evidence?`<h3>근거</h3><p class="soft sm">PubMed에서 확인한 논문. 초록만 본 것과 본문을 본 것을 나누어 적음.</p>${D.against?`<p class="sm">${E(D.against)}</p>`:''}<ul class="ev">${D.evidence.map(r=>`<li><span><a href="${url(r)}">${E(r.who)}</a><span class="rd">${E(r.read)}</span>${r.against?'<span class="rd ag">반대 근거</span>':''}${r.caution?` <span class="soft sm">${E(r.caution)}</span>`:''}</span><p>${E(r.text)}</p></li>`).join('')}</ul>`:''}
 ${D.unknown?`<div class="pn"><b>확인 못 함</b><ul class="ud">${D.unknown.map(x=>`<li>${E(x)}</li>`).join('')}</ul></div>`:''}
 <h3>임상 판단</h3>${D.clinical?[].concat(D.clinical).map(x=>`<p>${E(x)}</p>`).join(''):'<p class="todo">작성 전</p>'}${cases(D.cases)}`;
-function clear(){want=null;for(const i of['dv','dm']){$(i).hidden=true;$(i).innerHTML=''}$('move').classList.remove('det')}
+function clear(){pause();want=null;for(const i of['dv','dm']){$(i).hidden=true;$(i).innerHTML=''}$('move').classList.remove('det')}
 async function show(m,M,run,done){want=m.id;try{if(!(await ids()).includes(m.id))return;const D=cache[m.id]=cache[m.id]||await get(`details/${m.id}.json`);if(want!==m.id)return;
  $('dv').innerHTML=top(D,m,M,run);$('dm').innerHTML=rest(D);$('dv').hidden=$('dm').hidden=false;$('move').classList.add('det');done()}catch(e){console.error(e);if(want===m.id)clear()}}
-G.MovementDetail={show,clear,has:i=>i in cache};
+G.MovementDetail={show,clear,pause,has:i=>i in cache};
 })(window);

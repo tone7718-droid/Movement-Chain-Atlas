@@ -11,5 +11,5 @@
  "track": {"frame": "T", "bone": 4, "pick": [-0.0494, 0.0315, 0.0785], "label": "안쪽 복사뼈"},
  "strands": {"order": [0, 1], "names": ["1 위쪽", "2 아래쪽"], "end": "a", "mark_at": [0.28, 0.52]},
  "joints": [{"name": "고관절", "a": 0, "b": 1, "at": [-0.08206, 0.00485, 0.85773], "frames": ["P", "F"], "max_mm": 2.0}],
- "text": {"title": "궁둥구멍근 (이상근)", "latin": "Musculus piriformis", "part": "오른쪽 고관절 · 중립(굴곡 0°)", "phase": ["중립 자세", "외회전", "외회전 정점", "중립으로 복귀"], "angle": "외회전 각도", "motion": "고관절 중립위 외회전", "note": ["깊은 굴곡(약 75~90° 이상)에서는", "외회전 → 내회전 작용으로 바뀜"], "chart": "가닥별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"}
+ "text": {"title": "궁둥구멍근 (이상근)", "latin": "Musculus piriformis", "part": "오른쪽 고관절 · 중립(굴곡 0°)", "phase": ["중립 자세", "외회전", "외회전 정점", "중립으로 복귀"], "angle": "외회전 각도", "motion": "고관절 중립위 외회전", "note": ["사체 연구에서 굴곡 75~90° 사이", "외회전 → 내회전 전환 (Ito 2025)"], "chart": "가닥별 길이 변화", "chart_note": ["모형의 길이 변화이며", "근활성도가 아님"], "legend": ["짧아짐", "길어짐"], "credit": "Movement Chain Atlas · Z-Anatomy · BodyParts3D   /   CC BY-SA 4.0"}
 }
