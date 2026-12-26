@@ -19,7 +19,7 @@ const NEUTRAL={elev:0,plane:0,rot:0,elbow:0,tilt:0,up:0,prot:0,lift:0,follow:1,f
    이때 기울임은 넣지 않는다: 산 사람을 잰 연구에서는 30°까지 뒤로, 그 뒤에 앞으로 기울었고 크기는 초록에 없다(Shirai 2024, 10.1016/j.jbiomech.2024.112019). */
 function scapOf(p){const on=p.follow&&!p.fix,e=on?Math.max(0,p.elev):0,u=e<=30?e*.1:3+(e-30)*.38,r=on?-8*Math.min(1,e/90)*Math.max(0,Math.min(1.25,(p.hz!==undefined?p.hz:p.plane)/90))+Math.min(0,p.elev)*.15:0;return{up:p.up+u,tilt:-p.tilt,prot:p.prot+r,lift:p.lift}}
 class Model{
- constructor(m){this.m=m;const J=this.J=m.J;this.upAxis=unit(sub(J.gh,J.elb));this.shaft=m.shaft||[add(J.gh,mul(this.upAxis,-.035)),add(J.elb,mul(this.upAxis,.03))];
+ constructor(m,{fit=false}={}){this.fit=fit;this.m=m;const J=this.J=m.J;this.upAxis=unit(sub(J.gh,J.elb));this.shaft=m.shaft||[add(J.gh,mul(this.upAxis,-.035)),add(J.elb,mul(this.upAxis,.03))];
   const T0=this.pose(NEUTRAL);
   m.mus.forEach(mu=>mu.st.forEach(s=>{s.rest=null;s.scale=null;s.scale=this.clear(s,mu.obs,T0);const r=this.solve(s,mu.obs,T0);s.rest=r.p;s.L0=r.L}))}
  grid(pr,el,up){const g=this.m.scap,loc=(A,x)=>{x=Math.max(A[0],Math.min(A[A.length-1],x));let i=0;while(i<A.length-2&&x>A[i+1])i++;return[i,(x-A[i])/(A[i+1]-A[i])]};
@@ -32,12 +32,26 @@ class Model{
  scapAngles(F){const D=180/Math.PI,g=q=>{const[ts,aa,ai]=this.m.scap.lm.map(p=>qv(q,p)),z=unit(sub(aa,ts));let n=unit(cross(sub(ai,aa),sub(ai,ts)));if(qv(qc(q),n)[1]>0)n=mul(n,-1);const h=unit([z[0],z[1],0]);let f=cross(Z,h);if(f[1]>0)f=mul(f,-1);return[Math.asin(z[2])*D,Math.atan2(n[2],dot(n,f))*D,Math.atan2(-z[1],-z[0])*D]},a=g(F.S.q),b=g([0,0,0,1]);return{up:a[0]-b[0],tilt:a[1]-b[1],irot:a[2]-b[2]}}
  pose(p){const J=this.J,s=scapOf(p),g=this.grid(s.prot,s.lift,s.up);
   const t=this.tilt(s.tilt),S=fr(qm(g.q,t.q),J.scc,add(g.m,qv(g.q,sub(t.m,J.scc))));
+  // Optional rigid fit for this mesh only. No vertex scaling or change in rotation.
+  if(this.fit){
+   const u=Math.min(1,Math.max(0,(s.up-13)/11));
+   S.o=add(S.o,mul([-.00085,.00145,.00045],u*u));
+  }
   const a0=sub(J.ac,J.sc),a1=sub(at(S,J.ac),J.sc),C=fr(qft(a0,a1),J.sc,J.sc);
+  if(this.fit){
+   // Rotate the clavicle about the sternoclavicular end, preserving length.
+   const a=Math.max(0,1-Math.max(0,s.up)/5);
+   C.q=qm(qax(Y,.36*a*a),C.q);
+  }
   // 위팔: 가슴우리를 기준으로 한 방향. plane 0=앞(굽힘) 90=옆(벌림), rot +는 가쪽돌림
   // hz(수평외전·수평내전): 앞으로 든 팔을 몸의 세로축으로만 돌린 각도. plane으로 하면 위팔 돌림이 함께 섞인다(90°에서 약 75°). 이때는 자동 가쪽돌림도 넣지 않는다
   const pl=p.plane*D2,axis=[-Math.cos(pl),Math.sin(pl),0];
   const hz=p.hz!==undefined,H0=hz?qm(qax(Z,-p.hz),qax([-1,0,0],p.elev)):qax(axis,p.elev),er=p.rot+(p.follow&&!hz?45*Math.max(0,Math.min(1,(p.elev-60)/90))*Math.max(0,Math.min(1,p.plane/90)):0),Hq=qm(H0,qax(this.upAxis,-er)),H=fr(Hq,J.gh,at(S,J.gh));
   const Uq=qm(Hq,qax(X,-p.elbow)),U=fr(Uq,J.elb,at(H,J.elb));
+  if(this.fit){
+   const pivot=add(J.elb,[0,-.00355,.00047]);
+   U.c=pivot; U.o=at(H,pivot);
+  }
   return{T:ID,C,S,H,U,s,H0,p}}
  obst(k,F,n){const J=this.J;
   if(k==='T')return{c:this.m.tho.c,r:this.m.tho.r};

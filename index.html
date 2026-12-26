@@ -121,6 +121,14 @@ ol.plan li:first-child{border-radius:14px 14px 0 0}ol.plan li:last-child{border-
  .det .side>:first-child{order:1;padding-block:18px}.det #dv{order:2;padding-bottom:24px}.det .stage{order:3;flex:none}.det #ctl{padding-top:18px}.det #lists{padding-block:18px}
  .det #dm,.det #ft{order:5;position:relative;z-index:4}.det #ft{order:6;padding-block:32px}.det #dm h3{scroll-margin-top:16px}
 }
+.pending canvas{visibility:hidden;pointer-events:none}
+.pending .views,.pending .key{display:none}
+#move .clipmeta{font-size:15px;line-height:1.65;margin:10px 0 22px}
+.clipmeta summary{color:var(--key);font-weight:700}
+.clipmeta dl{margin:8px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}
+.clipmeta dd{margin:0;font-variant-numeric:tabular-nums}
+.clipmeta .limit{border-left:3px solid var(--key);padding-left:12px;margin:12px 0}
+#saveIssue{padding:14px;border:2px solid currentColor;margin:12px 0}
 </style></head><body>
 <header><h1>움직임 연결 도감 견본</h1><nav aria-label="화면"><a href="#move">움직여 보기</a><a href="#study">임상 추론</a><a href="#check">계산 확인</a><a href="#chain">먼 부위 연결</a><a href="#plan">개발 순서</a></nav></header>
 <section id="move">
@@ -190,5 +198,5 @@ checks/         주동근 방향, 값이 튀는 곳, 반대 움직임 검사</pr
 <p class="soft sm" style="margin:40px 0 0">개발 중인 견본이에요. 숫자는 모형 하나의 계산값이고, 근거 등급은 논문 초록만 읽고 붙인 초안이에요. 진단이나 치료 판단의 근거로 쓰지 마세요. 3D 모형: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>를 단순하게 바꿔 썼어요(<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>, BodyParts3D © DBCLS 바탕).</p>
 
 </div></section>
-<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="chain.js"></script><script src="movements.js"></script><script src="plain.js"></script><script src="links.js"></script><script src="view.js"></script><script src="content.js"></script><script src="study.js"></script><script src="study-view.js"></script><script src="detail.js"></script><script src="app.js"></script>
+<script src="vendor/three.min.js"></script><script src="engine.js"></script><script src="chain.js"></script><script src="movements.js"></script><script src="plain.js"></script><script src="links.js"></script><script src="view.js"></script><script src="content.js"></script><script src="study.js"></script><script src="study-view.js"></script><script src="clip-info.js"></script><script src="detail.js"></script><script src="app.js"></script>
 </body></html>

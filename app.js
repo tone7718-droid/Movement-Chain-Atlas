@@ -12,8 +12,10 @@ const VW={hip:{aim:[-.09,0,.80],d:2.05},knee:{aim:[-.09,.03,.56],d:2.1,fo:['T',.
 $('views').innerHTML=[['앞',360],['오른쪽 옆',270],['뒤',180],['뒤 비스듬히',222]].map(v=>`<button data-az="${v[1]}">${v[0]}</button>`).join('');
 // 근육이 어디에 붙는지에 따라, 어깨뼈가 움직여서 생긴 변화를 어떻게 말할지 정한다
 const kind=u=>{const a=u.st[0].a,b=u.st[0].b;return a==='T'&&(b==='S'||b==='C')?'only':a==='T'||a==='C'?'part':a==='S'?'low':'none'};
-function side(){document.querySelectorAll('[data-j]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.j===mv.joint));
+function navigation(mv){document.querySelectorAll('[data-j]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.j===mv.joint));
  $('mv').innerHTML=LIST.filter(m=>m.joint===mv.joint).map(m=>`<button data-m="${m.id}" aria-pressed="${m===mv}">${m.ko}</button>`).join('');
+}
+function side(){navigation(mv);
  const mx=maxOf(mv,opt);
  $('ctl').innerHTML=`<label for="deg"><span>${full(mv)} <span class="soft">${mv.lay}</span></span><output id="od"></output><input type="range" id="deg" min="0" max="${mx}" value="${deg}"><small><span>0°${mv.start?' · '+mv.start:''}</span><span>${mx}°</span></small></label>`+(mv.joint==='shoulder'?`<div class="btns two" role="group" aria-label="어깨뼈"><button data-fix="0" aria-pressed="${!opt.fix}">어깨뼈도 함께</button><button data-fix="1" aria-pressed="${!!opt.fix}">위팔만</button></div>`:'')+(mv.aux||[]).map((g,i)=>`<div class="btns two" role="group" aria-label="함께 정하는 관절">${g.map((o,j)=>`<button data-ax="${i},${j}" aria-pressed="${((opt.ax||[])[i]||0)===j}">${o[0]}</button>`).join('')}</div>`).join('')+addBox()}
 // 움직임 더하기: 둘째 움직임은 한 번에 하나
@@ -35,11 +37,13 @@ async function setLink(c){ln=ln===c?null:c;const l=ln!=null&&LK[region(mv)].find
  V.vw=V.linkView();V.az={0:195,1:200,2:350,3:235}[l.c];V.pol=6;V.zoom=1;V.draw();if(g&&!(region(mv)==='spine'&&l.c!==1)&&V.ghostOf!==region(mv)){try{if(!MS[g[0]])await load(g[0])}catch(e){console.error(e);$('load').textContent='';return}if(t===tw&&ln===c)V.ghost(MS[g[0]].m.bone.filter(g[1]),region(mv))}}
 const near=p=>{const s=M.scapAngles(M.pose(p)),a=[];if(p.elev>30&&p.follow&&!p.fix)a.push(`위쪽돌림 ${Math.round(s.up)}°`,`뒤쪽기울임 ${Math.round(s.tilt)}°`);return a};
 function render(){
+ if(loading||!M)return;
  const {p}=poseOf(mv,deg,opt),F=M.pose(p),R=run(M,mv,deg,opt),f0=flat(mv),ad=opt.add,PT=ad?parts(M,mv,deg,opt,R):null;if(V)V.update(F,R,focus,f0);
  const lo=R.filter(r=>r.mean>=f0),sh=R.filter(r=>r.mean<=-f0),f=focus&&R.find(r=>r.id===focus);
- $('head').textContent=`${full(mv)} ${deg}°${ad?` + ${addName()} ${ad.deg}°`:''}`;if(ad)$('od2').textContent=ad.deg+'°';
+ $('head').textContent=`3D · ${full(mv)} ${deg}°${ad?` + ${addName()} ${ad.deg}°`:''}`;if(ad)$('od2').textContent=ad.deg+'°';
  $('sub').textContent=f?`${JOSA(U[focus].old,'은','는')} ${Math.abs(f.mean)<f0?(mixed(f,f0)?'갈래마다 달라요':'거의 그대로예요'):Math.abs(f.mean).toFixed(f0<3?1:0)+'% '+(f.mean>0?'길어졌어요':'짧아졌어요')}`:deg<1?'각도를 올려 보세요':`${lo.length}개가 길어지고 ${sh.length}개가 짧아져요`;
  $('od').textContent=deg+'°';$('deg').value=deg;
+ if(mv.id==='scapula-upward-rotation')$('head').textContent+=' (조절값) · 뼈 기준 '+M.scapAngles(F).up.toFixed(1)+'°';
  const sc=region(mv)==='arm'&&mv.joint!=='scapula'?near(p):[],R0=mv.joint==='shoulder'&&!opt.fix&&!ad?run(M,mv,deg,{fix:1}):null;
  const ck=mv.id+(opt.ax||'')+(ad?ad.id:''),X=mv.max?cross[ck]=cross[ck]||new Set(run(M,mv,maxOf(mv,opt),ad?{...opt,add:{id:ad.id,deg:addMax()}}:opt).filter(r=>Math.max(Math.abs(r.min),Math.abs(r.max))>.05).map(r=>r.id)):null,P0=pre(M,mv,opt);
  const act=document.activeElement&&document.activeElement.dataset.u,mxv=20*f0,pos=x=>50+Math.max(-1,Math.min(1,x/mxv))*50;
@@ -58,21 +62,49 @@ function open(r){const u=U[r.id],{pt,mx}=curve(r.id),W=320,H=112,f0=flat(mv),hi=
  return`<div class="open"><p class="soft">${u.ko}${mover?' · 도감에서 이 움직임을 만드는 근육':''}</p>
  <svg class="curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="각도에 따른 길이 변화"><line x1="34" x2="${W-12}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><polyline points="${pt.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${col(r.mean,f0)}" stroke-width="3" stroke-linejoin="round"/><circle cx="${x(deg)}" cy="${y(r.mean)}" r="5" fill="var(--ink)"/><text x="28" y="${y(0)+4}" text-anchor="end">0%</text><text x="34" y="${H-4}">0°</text><text x="${W-12}" y="${H-4}" text-anchor="end">${mx}°</text></svg>
  <p>${deg}°에서 약 ${Math.abs(r.mm).toFixed(0)}mm ${r.mm>=0?'길어졌어요':'짧아졌어요'}.${opt.add?` 이 가운데 ${addName()}의 몫은 약 ${Math.abs(parts(M,mv,deg,opt)[r.id].mm).toFixed(1)}mm예요.`:''}${r.max-r.min>2*f0?` 갈래에 따라 ${F1(r.min,f0)}에서 ${F1(r.max,f0)}까지 달라요.`:''}</p>
- <p class="soft sm">그림의 노란 선이 계산에 쓴 길이에요. 길어진다고 힘을 안 쓰는 것은 아니에요. <a href="https://muscle-action-atlas.vercel.app/#${u.atlas||C.atlas[r.id]}${mover&&mv.key?'/'+encodeURI(mv.key):''}">도감에서 작용 보기</a></p></div>`}
+ <p class="soft sm">그림의 노란 선이 계산에 쓴 길이에요. 길어진다고 힘을 안 쓰는 것은 아니에요. <a href="https://muscle-action-atlas.vercel.app/#${u.atlas||C.atlas[r.id]}${mv.id==='shoulder-extension-from-flexion'&&mover?'--sh-extf':mv.id==='shoulder-extension'&&['lat','tmaj','tri_o'].includes(r.id)?'':mover&&mv.key?'/'+encodeURI(mv.key):''}">도감에서 작용 보기</a></p></div>`}
 let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
 // 움직임 고르기: 0°에서 기본 각도까지 움직여 보여 준다
 // 함께 정한 다른 관절 때문에 자리가 옮겨지면 카메라도 따라간다
 function aimAt(){if(!V)return;const w=VW[mv.joint];if(!w){V.vw=null;return}let aim=mv.aim||w.aim;if(w.fo){const[k,t]=w.fo,f=M.pose(poseOf(mv,0,opt).a)[k];aim=aim.map((x,i)=>x+(f.o[i]-f.c[i])*t)}V.vw={aim,d:w.d}}
-async function pick(m,anim){MovementDetail.clear();if(V&&ln!=null){V.setLink(null);V.ghost(null)}mv=m;opt={ax:(m.aux||[]).map(()=>0)};focus=null;ln=null;const t=++tw,r=region(m);side();
- if(!MS[r]){$('head').textContent=full(m);$('sub').textContent='모형을 불러오는 중이에요';$('lists').innerHTML='';try{await load(r)}catch(e){console.error(e);if(t===tw){$('sub').textContent='모형을 불러오지 못했어요. 새로고침해 주세요.';$('load').textContent=''}return}if(t!==tw)return}
- if(M!==MS[r]){M=MS[r];U=Object.fromEntries(M.m.mus.map(u=>[u.id,u]));if(V)V.use(M)}
- MovementDetail.show(m,M,d=>run(M,m,d),()=>m===mv&&render());aimAt();
+// Route requests and animation cancellation have separate lifetimes.
+let request=0, loading=false;
+async function pick(m,anim){
+ const token=++request, t=++tw, r=region(m);
+ loading=true;
+ MovementDetail.clear();
+ if(raf){cancelAnimationFrame(raf);raf=0}
+ if(V&&ln!=null){V.setLink(null);V.ghost(null)}
+ focus=null;ln=null;
+ $('stage').classList.add('pending');
+ $('head').textContent=full(m);
+ $('sub').textContent='모형을 불러오는 중이에요';
+ $('lists').replaceChildren();
+ $('ctl').replaceChildren();
+ navigation(m);
+ try{if(!MS[r])await load(r)}
+ catch(err){
+  if(token!==request)return;
+  console.error(err);
+  $('load').textContent='';
+  $('sub').textContent='모형을 불러오지 못해 계산을 중단했어요.';
+  $('ctl').innerHTML='<button data-retry>다시 불러오기</button>';
+  $('ctl').firstChild.onclick=()=>pick(m,false);
+  return
+ }
+ if(token!==request)return;
+ const changed=M!==MS[r];
+ mv=m; M=MS[r]; opt={ax:(m.aux||[]).map(()=>0)};
+ if(changed){U=Object.fromEntries(M.m.mus.map(u=>[u.id,u]));if(V)V.use(M)}
+ loading=false;$('stage').classList.remove('pending');
+ MovementDetail.show(m,M,d=>run(M,m,d),()=>token===request&&render());aimAt();
  const to=m.def,still=!anim||matchMedia('(prefers-reduced-motion:reduce)').matches,a0=V?V.az:0,z0=V?V.zoom:1,da=((m.cam[0]-a0+540)%360)-180,t0=performance.now();deg=still?to:0;side();
  const step=n=>{if(t!==tw)return;const k=still?1:Math.max(0,Math.min(1,(n-t0)/1100)),e=(1-Math.cos(Math.PI*k))/2;deg=Math.round(to*e);if(V){V.az=a0+da*Math.min(1,e*1.6);V.pol=m.cam[1];V.zoom=z0+((m.cam[2]||1)-z0)*e}render();if(k<1)requestAnimationFrame(step)};step(t0)}
-document.addEventListener('input',e=>{if(e.target.id==='deg'&&M){tw++;deg=+e.target.value;later()}else if(e.target.id==='deg2'&&opt.add){tw++;opt.add={...opt.add,deg:+e.target.value};later()}});
+document.addEventListener('input',e=>{if(loading)return;if(e.target.id==='deg'&&M){tw++;deg=+e.target.value;later()}else if(e.target.id==='deg2'&&opt.add){tw++;opt.add={...opt.add,deg:+e.target.value};later()}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.j){const m=LIST.find(x=>x.joint===d.j);location.hash=m.id}
  else if(d.m){if(location.hash==='#'+d.m)pick(byId[d.m],true);else location.hash=d.m}
+ else if(loading)return;
  else if(d.fix||d.ax){if(M!==MS[region(mv)])return;tw++;if(d.fix)opt={...opt,fix:d.fix==='1'?1:0};else{const[i,j]=d.ax.split(',').map(Number),ax=[...opt.ax];ax[i]=j;opt={...opt,ax}}deg=Math.min(deg,maxOf(mv,opt));side();if(ln==null)aimAt();render();document.querySelector(d.fix?`[data-fix="${d.fix}"]`:`[data-ax="${d.ax}"]`).focus()}
  else if(d.add){if(M!==MS[region(mv)])return;tw++;opt={...opt,add:opt.add&&opt.add.id===d.add?null:{id:d.add,deg:ADD[mv.id].find(x=>x[0]===d.add)[1]}};side();render();document.querySelector(`[data-add="${d.add}"]`).focus()}
  else if(d.ln){setLink(+d.ln);document.querySelector(`[data-ln="${d.ln}"]`)?.focus({preventScroll:true})}
@@ -98,11 +130,11 @@ let ckd=false;async function checks(){if(ckd)return;ckd=true;$('vh').textContent
  $('vt').innerHTML=LIST.map(m=>{const N=nm(m),f=flat(m);return row(`<h4><a href="#${m.id}">${full(m)}</a></h4><p class="soft">${m.def}°</p>`,m.movers.length?`<p>${m.movers.map(i=>`${N[i]} <b style="color:${col(all[m.id][i].mean,f)}">${fmt1(all[m.id][i].mean)}</b>`).join(', ')}</p>`:`<p class="soft">${/왼쪽 측굴/.test(m.ko)?'왼쪽 근육이 만드는 움직임이라, 화면의 오른쪽 근육은 길어지는 쪽이에요.':'도감에 이 움직임을 만드는 근육이 따로 적혀 있지 않아요.'}</p>`)}).join('')}
 const fmt1=d=>(d>=0?'+':'−')+Math.abs(d).toFixed(1)+'%';
 const IDS=['move','study','check','chain','plan'];window.armModel=async()=>{if(!MS.arm)await load('arm');return MS.arm};
-function tab(){const[k,sub]=location.hash.slice(1).split('/'),m=byId[k],h=IDS.includes(k)?k:'move';IDS.forEach(i=>$(i).classList.toggle('on',i===h));document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+h));if(!m||!$('move').contains(document.activeElement))scrollTo(0,0);if(h==='move'&&V)V.size();if(m&&window.READY&&m!==mv)pick(m,true);if(h==='check'&&window.READY)setTimeout(checks,30);if(h==='study')StudyView.show(sub)}
+function tab(){const[k,sub]=location.hash.slice(1).split('/'),m=byId[k],h=IDS.includes(k)?k:'move';IDS.forEach(i=>$(i).classList.toggle('on',i===h));document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.hash==='#'+h));if(!m||!$('move').contains(document.activeElement))scrollTo(0,0);if(h==='move'&&V)V.size();if(h!=='move')MovementDetail.pause();if(m&&window.READY&&(m!==mv||loading))pick(m,true);if(h==='check'&&window.READY)setTimeout(checks,30);if(h==='study')StudyView.show(sub)}
 const wait={};function load(k){return wait[k]=wait[k]||(async()=>{const r=await fetch(FILES[k]);if(!r.ok)throw Error(r.status);const rd=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;$('load').textContent=`${(n/1048576).toFixed(1)}MB 받음`}
  const m=JSON.parse(await new Blob(ch).text());MS[k]=new(k==='arm'?Model:ChainModel)(m);$('load').textContent=noGL})().catch(e=>{delete wait[k];throw e})}
 let noGL='';
 addEventListener('hashchange',tab);tab(); // load()가 쓰는 wait, noGL이 만들어진 뒤에 불러야 한다
-(async()=>{try{V=new MuscleView.View($('stage'));V.onpick=id=>{focus=id;render()}}catch(e){console.error(e);V=null;noGL='이 기기에서는 3D 그림을 띄울 수 없어요. 숫자와 막대는 그대로 볼 수 있어요.'}
- const s=byId[location.hash.slice(1)]||FIRST;if(V)V.look(...s.cam);await pick(s,false);window.READY=1;const h=byId[location.hash.slice(1)];if(h&&h!==mv)pick(h,true);tab()})();
+(async()=>{try{V=new MuscleView.View($('stage'));V.onpick=id=>{if(loading)return;focus=id;render()}}catch(e){console.error(e);V=null;noGL='이 기기에서는 3D 그림을 띄울 수 없어요. 숫자와 막대는 그대로 볼 수 있어요.'}
+ const s=byId[location.hash.slice(1)]||FIRST;if(V)V.look(...s.cam);await pick(s,false);window.READY=1;const h=byId[location.hash.slice(1)];if(h===s&&loading)return;tab()})();
 }

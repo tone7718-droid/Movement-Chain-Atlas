@@ -8,7 +8,10 @@ const JOINTS=[['neck','경추','목',3],['trunk','체간','몸통',1],['hip','�
 ['shoulder','견관절','어깨',3],['scapula','견갑골','어깨뼈',3],['elbow','주관절','팔꿈치',3],['forearm','전완','아래팔',1],['wrist','손목관절','수관절',1]];
 // 처음 열 때 필요한 부위만 받는다. arm은 engine.js, 나머지는 chain.js로 계산한다
 const REGION={shoulder:'arm',scapula:'arm',elbow:'arm',hip:'leg',knee:'leg',ankle:'leg',forearm:'fore',wrist:'fore',neck:'spine',trunk:'spine'},FILES={arm:'model.json',leg:'regions/leg.json',fore:'regions/fore.json',spine:'regions/spine.json'};
-const NOTE={'scapula-upward-rotation':'조절값은 모형에 넣는 값이에요. 뼈로 잰 실제 상방회전은 조절값 24°에서 19°(영상 정점), 30°에서 23°예요. 팔은 내린 채 견갑골만 돌려서, 대원근과 후면 삼각근은 팔을 들 때와 다르게 짧아져요.','forearm-supination':'팔꿈치를 펴면 이두근의 회외 지레팔이 줄어 길이 변화가 작게 나옵니다. 회외 작용이 없다는 뜻은 아닙니다.',neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'후방경사는 빗장뼈를 멈추고 계산해요. 아래각이 갈비뼈를 파고들지 않도록 어깨뼈가 안쪽으로 9°쯤 함께 도는데, 사람을 잰 값보다 커요. 하부 승모근, 능형근, 견갑거근이 길어지는 것은 이 돌림 때문이에요. 전방경사도 빗장뼈를 멈추고 계산해요. 10° 기울이면 어깨뼈가 갈비뼈에서 15mm쯤 뜨고, 소흉근은 1%만 짧아져요.'};
+const NOTE={
+ 'shoulder-extension':'팔을 내린 중립에서 뒤로 뻗어요. 대흉근 흉골부는 굴곡위 신전에서 따로 확인하세요.',
+ 'shoulder-extension-from-flexion':'각도는 시작점에서 이동한 양이에요. 작용 도감과 두 끝의 팔 각도를 맞췄어요. 어깨뼈의 움직임은 도감마다 다릅니다.',
+ 'hip-internal-rotation':'소둔근 앞섬유의 방향은 검토 중이에요. 고관절을 편 자세와 90° 굽힌 자세를 바꿔 보세요.','scapula-upward-rotation':'조절값은 모형에 넣는 값이에요. 뼈로 잰 실제 상방회전은 조절값 24°에서 19°(영상 정점), 30°에서 23°예요. 팔은 내린 채 견갑골만 돌려서, 대원근과 후면 삼각근은 팔을 들 때와 다르게 짧아져요.','forearm-supination':'팔꿈치를 펴면 이두근의 회외 지레팔이 줄어 길이 변화가 작게 나옵니다. 회외 작용이 없다는 뜻은 아닙니다.',neck:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 MRI로 잰 마디별 각도(Ishii 2004)의 비율이고, 굽힘·폄·옆굽힘의 비율은 가정한 값이에요.',trunk:'오른쪽 근육만 색으로 보여요. 돌림은 살아 있는 사람을 잰 마디별 각도(등뼈 Fujimori 2012, 허리뼈 Fujii 2007)의 비율이고, 나머지 움직임의 비율은 가정한 값이에요.',scapula:'후방경사는 빗장뼈를 멈추고 계산해요. 아래각이 갈비뼈를 파고들지 않도록 어깨뼈가 안쪽으로 9°쯤 함께 도는데, 사람을 잰 값보다 커요. 하부 승모근, 능형근, 견갑거근이 길어지는 것은 이 돌림 때문이에요. 전방경사도 빗장뼈를 멈추고 계산해요. 10° 기울이면 어깨뼈가 갈비뼈에서 15mm쯤 뜨고, 소흉근은 1%만 짧아져요.'};
 const B=(id,joint,ko,lay,key,from,to,def,cam,movers,x={})=>({id,joint,ko,lay,key,from,to,def,cam,movers,state:'draft',...x});
 /* 다리·아래팔·척추. from에서 to까지 max도로 나눈다. aux: 함께 정하는 다른 관절의 자세(두 관절 근육 때문에 필요). 첫 값이 기본.
    movers에서 뺀 것: 도감에서 굽힌 자세의 작용이거나 다른 섬유(앞·뒤, 위·아래)의 작용인 근육. */
@@ -48,7 +51,8 @@ C('trunk-rotation-left','trunk','왼쪽 회전','왼쪽으로 몸통 돌리기',
 // from/to의 숫자 자세 사이를 0..max도로 나눈다. 각도 표시는 k축의 값
 const LIST=[
 B('shoulder-flexion','shoulder','굴곡','팔을 앞으로 들기','glenohumeral/flexion',{},{elev:160},150,[222,6],['pmaj_c','delt_a','cbr','bic_l','bic_s'],{k:'elev'}),
-B('shoulder-extension','shoulder','신전','팔을 뒤로 뻗기','glenohumeral/extension',{},{elev:-40},40,[250,6,1.15],['lat','tmaj','delt_p','pmaj_s','tri_o'],{k:'elev'}),
+B('shoulder-extension','shoulder','신전','팔을 뒤로 뻗기','glenohumeral/extension',{},{elev:-40},40,[250,6,1.15],['lat','tmaj','delt_p','tri_o'],{k:'elev'}),
+B('shoulder-extension-from-flexion','shoulder','굴곡위 신전','95° 든 팔을 내리기','glenohumeral/extension',{elev:95},{elev:-12},95,[250,6,1.15],['lat','tmaj','pmaj_s','tri_o'],{k:'elev',start:'굴곡 95°에서 시작 · 95° 이동하면 중립'}),
 B('shoulder-abduction','shoulder','외전','팔을 옆으로 들기','glenohumeral/abduction',{plane:90},{plane:90,elev:120},90,[205,6],['delt_m','supra'],{k:'elev'}),
 B('shoulder-adduction','shoulder','내전','옆으로 든 팔 내리기','glenohumeral/adduction',{plane:90,elev:90},{plane:90,elev:0},90,[205,6],['lat','tmaj','pmaj_s','cbr','tri_o'],{k:'elev',start:'팔을 옆으로 90° 든 자세에서 시작'}),
 B('shoulder-external-rotation','shoulder','외회전','위팔을 바깥으로 돌리기','glenohumeral/external rotation',{},{rot:60},60,[222,8,1.35],['infra','tmin','delt_p'],{k:'rot'}),
@@ -116,15 +120,16 @@ function poseOf(mv,deg,opt={}){
  if(mv.max){const ex=Object.assign({},...auxOf(mv,opt.ax).map(o=>o[1])),t=deg/mv.max,p={...ex},a={...ex,...mv.from};for(const k of new Set([...Object.keys(mv.from),...Object.keys(mv.to)])){const x=mv.from[k]||0,y=mv.to[k]||0;a[k]=x;p[k]=x+(y-x)*t}return{a,p:plus(p,opt.add)}}
  const fix=opt.fix?1:0,N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to},k=mv.k,s=Math.sign(b[k]-a[k]);return{a:{...a,fix},p:plus({...b,[k]:a[k]+s*deg,fix},opt.add)}}
 const maxOf=(mv,opt={})=>{if(mv.max)return Math.min(mv.max,...auxOf(mv,opt.ax).map(o=>o[2]||999));const N=G.MuscleModel.NEUTRAL,a={...N,...mv.from},b={...N,...mv.to},m=Math.abs(b[mv.k]-a[mv.k]);return opt.fix?Math.min(FIXMAX,m):m};
-const FIXMAX=90,memo=new Map();
-function base(M,mv,opt){const k=mv.id+(opt.fix?1:0)+(opt.ax||'');if(!memo.has(k))memo.set(k,M.lengths(poseOf(mv,0,opt).a).map(r=>r.st.map(s=>s.L)));return memo.get(k)}
+const FIXMAX=90,models=new WeakMap();
+function cacheFor(M){if(!models.has(M))models.set(M,new Map());return models.get(M)}
+function base(M,mv,opt){const memo=cacheFor(M),k=mv.id+(opt.fix?1:0)+(opt.ax||'');if(!memo.has(k))memo.set(k,M.lengths(poseOf(mv,0,opt).a).map(r=>r.st.map(s=>s.L)));return memo.get(k)}
 // 근육별 길이 변화(%): 시작 자세 기준
 function run(M,mv,deg,opt={},only){const B0=base(M,mv,opt),q=poseOf(mv,deg,opt).p,R=M.lengths(q,only);return R.map((r,i)=>{if(!r)return null;const no=SKIP[mv.joint]&&SKIP[mv.joint].has(r.id);if(no)r.st.forEach((s,j)=>s.L=B0[i][j]);const d=r.st.map((s,j)=>(s.L/B0[i][j]-1)*100);r.st.forEach((s,j)=>s.d=d[j]);r.mm=r.st.reduce((t,s,j)=>t+s.L-B0[i][j],0)/d.length*1000;r.mean=d.reduce((a,b)=>a+b,0)/d.length;r.min=Math.min(...d);r.max=Math.max(...d);return r})}
 /* 두 움직임의 몫: 첫 움직임만 했을 때, 거기에 둘째를 더해 달라진 만큼. 순서를 바꾸면 몫이 조금 달라질 수 있다.
    상대 자세에서 시작하는 움직임(예: 팔꿈치 펴기)도 언제나 첫 움직임의 시작 자세가 0%다. */
 function parts(M,mv,deg,opt,R=run(M,mv,deg,opt)){const A=run(M,mv,deg,{...opt,add:null});return Object.fromEntries(R.map((r,i)=>[r.id,{a:A[i].mean,b:r.mean-A[i].mean,mm:r.mm-A[i].mm}]))}
 // 함께 정한 다른 관절의 자세만으로 이미 달라진 길이(%): 해부학 자세 기준. 두 관절 근육을 견줄 때 쓴다
-function pre(M,mv,opt={}){if(!mv.aux)return null;const k='pre'+mv.id+(opt.ax||'');if(!memo.has(k))memo.set(k,Object.fromEntries(M.lengths(Object.assign({},...auxOf(mv,opt.ax).map(o=>o[1]))).map(r=>[r.id,r.mean])));return memo.get(k)}
+function pre(M,mv,opt={}){if(!mv.aux)return null;const memo=cacheFor(M),k='pre'+mv.id+(opt.ax||'');if(!memo.has(k))memo.set(k,Object.fromEntries(M.lengths(Object.assign({},...auxOf(mv,opt.ax).map(o=>o[1]))).map(r=>[r.id,r.mean])));return memo.get(k)}
 // 갈래가 서로 반대로 변하면 평균만으로 말하지 않는다. f = 그 관절의 "거의 그대로" 폭
 const mixed=(r,f=3)=>r.min<=-f&&r.max>=f;
 const verdict=(r,f=3)=>r.mean<=-f?'ok':r.mean<f?(mixed(r,f)?'mix':'small'):'opp';

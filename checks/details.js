@@ -1,6 +1,16 @@
 // 완성된 움직임 화면의 자료(details/*.json)가 맞물리는지 본다: 움직임, 근육, 매체 파일, 근거 번호, 사례. node checks/details.js
 globalThis.window=globalThis;const fs=require('fs'),R=__dirname+'/../',D=R+'details/';require('../engine.js');require('../chain.js');require('../movements.js');require('../study.js');
 const {LIST,FILES,region}=Movements,S=globalThis.STUDY,ids=JSON.parse(fs.readFileSync(D+'index.json'));let bad=0;const ck=(ok,t)=>{if(!ok){bad++;console.log('어긋남',t)}};
+require('../clip-info.js');
+const hash=f=>require('crypto').createHash('sha256').update(fs.readFileSync(D+'media/'+f)).digest('hex');
+for(const f of fs.readdirSync(D+'media').filter(x=>x.endsWith('.mp4'))){
+ const c=CLIPS[f];
+ ck(c?.sha256===hash(f)&&c.poster===hash(f.replace('.mp4','.jpg')),f+' 영상 또는 포스터 변경');
+ ck(c?.rows?.length&&c.rows.every(([label,v])=>label&&Number.isFinite(v)),f+' 가닥 수치');
+ ck(c?.state==='passed'||(['exception','review'].includes(c?.state)&&c.issue?.trim()),f+' 검토 상태');
+ if(c?.state==='review'){console.warn('기존 영상 검토 중',f);ck(!process.argv.includes('--strict'),f+' 미승인')}
+ else ck(/^[a-f0-9]{64}$/.test(c?.report),f+' 검사 기록');
+}
 const files=fs.readdirSync(D).filter(f=>f.endsWith('.json')&&f!=='index.json').map(f=>f.slice(0,-5));ck(files.sort().join()===[...ids].sort().join(),'index.json과 파일 목록이 다름');
 for(const i of ids){const m=LIST.find(x=>x.id===i);ck(m,i+': 없는 움직임');if(!m)continue;const d=JSON.parse(fs.readFileSync(D+i+'.json')),mus=new Map(JSON.parse(fs.readFileSync(R+FILES[region(m)])).mus.map(u=>[u.id,u.st.length])),n=(d.evidence||[]).length;
  for(const v of[].concat(d.video||[],(d.principles||[]).map(p=>p.video).filter(Boolean)))for(const f of[v.src,v.poster])ck(fs.existsSync(D+'media/'+f),i+': 매체 없음 '+f);
