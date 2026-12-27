@@ -1,0 +1,28 @@
+{
+  "clip": "piriformis-flexed-hip-internal-rotation",
+  "state": "failed",
+  "sha256": "cb00a7ffb0088219b9663fbe7fd3d6fd78ab6de466bf48d872b29304fb517462",
+  "shader": "1d3bb539b5767beecf76a088988a7ccd0906dbb1373cabca27cba8cfae196822",
+  "flags": [
+    "-O3",
+    "-march=native",
+    "-ffast-math",
+    "-shared",
+    "-fPIC"
+  ],
+  "fit": false,
+  "inputs": {
+    "video/render.py": "1e501d2d6939255e0119a4ee983f1308df3653953a884596d16b6798a305c71f",
+    "video/check.py": "606cfe7106f7757ca4cfaf5e82a7029c96faa2e56d0f5bf113ca808eeb0b7ca6",
+    "video/surface.py": "c79ee481ccb5ac0d9eb3adb977fbe35af86784f507eea3739cd9fedfa94066d8",
+    "video/around.py": "2e41330310c64afae92c45b10f5af29eb833116ba2ad950369a4dd1a012058a5",
+    "video/pose.js": "afb118ccc760894dc9048876da7d810308841246035cfa8e44b09002b64438ca",
+    "video/shade.c": "a112c51f256cc179d68a2b423d4a65de2530e4e8f2eb84b65af183db49eed91d",
+    "chain.js": "ea28853d28137a4eb0a1695cca304c884f54d9b57301cdfbe9ef0bda3b77d59e",
+    "engine.js": "5d07a57fc9c16bb8b5a10542c87c1b6448322a33d7ebcdcea03cfca0ab9d65e0",
+    "regions/leg.json": "2858b280e1d829c5929cfa7de0e0109cddec276266ba51771d00d6cd224d49ff"
+  },
+  "poster": "3b0c4e90899d2c3e7fbd873b104e3e87d45d4e929d3e3e5b5391d3876876355a",
+  "config": "d7a667c8df2fc13242876f3b2cc629b62d36aca6d4ac1b70c0db5217c10067ac",
+  "report": "7bd99015d9711908c6afd7b76a12ebabae3fc60fd824377d0efabc925f39b29a"
+}
