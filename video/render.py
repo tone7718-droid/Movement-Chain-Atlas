@@ -57,6 +57,7 @@ class Scene:
         S.C=C=json.load(open(cfg)); S.ck=C.get('color_scale',1); S.raw=json.load(open(ROOT+'/'+C['model'])); S.pose=json.loads(subprocess.check_output(['node',HERE+'/pose.js',cfg])); S.fr=S.pose['frames']
         S.bones=[]
         for b in C['bones']: v,f=unpack(S.raw['bone'][b['i']]['mesh']); S.bones.append(dict(b,fr=S.raw['bone'][b['i']]['fr'],v0=v,f0=f)); S.bones[-1].update(zip('vf',tess(v,f)))
+        if 'around' in C: import around; around.apply(S)  # 그리는 길만 뼈를 돌아가게 한다. 길이 숫자는 그대로
         S.mus=[]
         for k,i in enumerate(S.pose['ids']):
             m=next(x for x in S.raw['mus'] if x['id']==i); v,f=tess(*unpack(m['mesh'])); v,f=tess(v,f)

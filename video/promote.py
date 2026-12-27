@@ -12,7 +12,7 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def inputs(config):
-    paths=[HERE/name for name in ('render.py','check.py','surface.py','pose.js','shade.c')]
+    paths=[HERE/name for name in ('render.py','check.py','surface.py','around.py','pose.js','shade.c')]
     paths.extend(ROOT/name for name in ('chain.js','engine.js',config['model']))
     return {str(p.relative_to(ROOT)):digest(p) for p in paths}
 
